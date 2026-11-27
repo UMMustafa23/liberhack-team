@@ -1,0 +1,33 @@
+# Ignore environment variables and secrets
+.env
+
+# Ignore dependency folders
+node_modules/
+venv/
+
+# Ignore log files and OS junk
+*.log
+.DS_Store
+.claude
+
+# Python / Django
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+staticfiles/
+media/
+*.sqlite3
+
+# Next.js
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Editors
+.idea/
+.vscode/
+docs

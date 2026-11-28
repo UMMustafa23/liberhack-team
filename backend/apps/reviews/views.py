@@ -4,18 +4,13 @@ API на отзивите: /api/businesses/{business_pk}/reviews/
 
 Четене — viewer+, запис и нов анализ — editor+.
 """
-from datetime import timedelta
-
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status, viewsets
-from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from apps.ai_engine.api import AIAnalysisSerializer, ai_error_response
+from apps.ai_engine.api import AIAnalysisSerializer, ai_error_response, parse_period
 from apps.ai_engine.models import AIAnalysis
-
-from apps.businesses.filters import DateRangeFilterMixin, parse_choice, parse_date, parse_int
+from apps.businesses.filters import DateRangeFilterMixin, parse_choice, parse_int
 from apps.businesses.mixins import BusinessScopedMixin
 from apps.businesses.models import DataSource
 from apps.businesses.pagination import BusinessDataPagination
@@ -23,7 +18,6 @@ from apps.reviews.models import Review
 from apps.reviews.serializers import ReviewSerializer
 from services.ai.errors import AIError
 from services.ai.reviews import MIN_REVIEWS_WITH_TEXT, NotEnoughReviews, analyze_reviews
-from services.analytics.periods import Period
 
 # Период на анализа по подразбиране и най-дълъг допустим (дни).
 DEFAULT_ANALYSIS_DAYS = 90
@@ -66,23 +60,8 @@ class ReviewAnalysisViewSet(BusinessScopedMixin, viewsets.ReadOnlyModelViewSet):
     pagination_class = BusinessDataPagination
     http_method_names = ["get", "post", "head", "options"]
 
-    def get_period(self, data) -> Period:
-        params = {name: str(data[name]) for name in ("date_from", "date_to") if data.get(name) is not None}
-        date_from = parse_date(params, "date_from")
-        date_to = parse_date(params, "date_to") or timezone.localdate()
-        if date_from is None:
-            date_from = date_to - timedelta(days=DEFAULT_ANALYSIS_DAYS - 1)
-        if date_from > date_to:
-            raise ValidationError({"date_to": [_("date_to must be on or after date_from.")]})
-        period = Period(date_from, date_to)
-        if period.days > MAX_ANALYSIS_DAYS:
-            raise ValidationError(
-                {"date_from": [_("The period cannot be longer than %(days)s days.") % {"days": MAX_ANALYSIS_DAYS}]}
-            )
-        return period
-
     def create(self, request, *args, **kwargs):
-        period = self.get_period(request.data)
+        period = parse_period(request.data, default_days=DEFAULT_ANALYSIS_DAYS, max_days=MAX_ANALYSIS_DAYS)
         try:
             analysis = analyze_reviews(business=self.business, user=request.user, period=period)
         except NotEnoughReviews as exc:

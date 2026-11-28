@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.ai_engine.models import AIAnalysis
+from apps.ai_engine.models import AIAnalysis, MentorConversation
 
 
 @admin.register(AIAnalysis)
@@ -12,6 +12,21 @@ class AIAnalysisAdmin(admin.ModelAdmin):
     search_fields = ("business__name",)
     list_select_related = ("business",)
     date_hierarchy = "created_at"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(MentorConversation)
+class MentorConversationAdmin(admin.ModelAdmin):
+    """Само преглед: беседите се създават от AI Mentor."""
+
+    list_display = ("updated_at", "business", "created_by", "title")
+    search_fields = ("business__name",)
+    list_select_related = ("business", "created_by")
 
     def has_add_permission(self, request):
         return False

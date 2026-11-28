@@ -46,6 +46,7 @@ def run_analysis(
     snapshot: dict,
     schema: type[AIResult],
     postprocess=None,
+    conversation=None,
 ) -> AIAnalysis:
     """
     Изпълнява анализа и връща успешния AIAnalysis.
@@ -55,6 +56,7 @@ def run_analysis(
     snapshot["metrics"] (dict) съдържа показателите, които моделът може да цитира.
     postprocess(result, snapshot) -> dict — допълнителна проверка/обработка на
     резултата за конкретния вид анализ; може да вдигне AIError.
+    conversation — беседата на AI Mentor (само за analysis_type=mentor).
     """
     user_id = user.pk if user is not None and user.is_authenticated else None
     check_rate_limit(business_id=business.pk, user_id=user_id)
@@ -64,6 +66,7 @@ def run_analysis(
     record = AIAnalysis(
         business=business,
         created_by_id=user_id,
+        conversation=conversation,
         analysis_type=analysis_type,
         input_snapshot=clean_snapshot,
         provider=settings.LLM_PROVIDER,

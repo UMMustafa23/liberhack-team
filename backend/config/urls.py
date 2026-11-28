@@ -18,4 +18,5 @@ urlpatterns = [
     path(f"{BUSINESS_DATA}reviews/", include("apps.reviews.urls", namespace="reviews")),
     path(f"{BUSINESS_DATA}imports/", include("apps.data_import.urls", namespace="imports")),
     path(f"{BUSINESS_DATA}analytics/", include("apps.analytics.urls", namespace="analytics")),
+    path(f"{BUSINESS_DATA}mentor/", include("apps.ai_engine.urls", namespace="mentor")),
 ]

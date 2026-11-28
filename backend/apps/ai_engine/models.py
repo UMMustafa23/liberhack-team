@@ -19,6 +19,41 @@ class AnalysisStatus(models.TextChoices):
     FAILED = "failed", _("Failed")
 
 
+class MentorConversation(models.Model):
+    """
+    Беседа с AI Mentor. Личната е: вижда я само авторът ѝ.
+    Всеки въпрос с отговора е отделен AIAnalysis (analysis_type=mentor).
+    """
+
+    business = models.ForeignKey(
+        Business,
+        on_delete=models.CASCADE,
+        related_name="mentor_conversations",
+        verbose_name=_("business"),
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="mentor_conversations",
+        verbose_name=_("created by"),
+    )
+    # Началото на първия въпрос (без лични данни).
+    title = models.CharField(_("title"), max_length=120)
+    created_at = models.DateTimeField(_("created at"), auto_now_add=True)
+    updated_at = models.DateTimeField(_("updated at"), auto_now=True)
+
+    class Meta:
+        verbose_name = _("mentor conversation")
+        verbose_name_plural = _("mentor conversations")
+        ordering = ["-updated_at", "-id"]
+        indexes = [
+            models.Index(fields=["business", "created_by", "-updated_at"], name="mentor_conv_business_user_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.title} — {self.business}"
+
+
 class AIAnalysis(models.Model):
     """
     Един извикан AI анализ: входните данни (без лични данни), проверения
@@ -39,6 +74,15 @@ class AIAnalysis(models.Model):
         blank=True,
         related_name="ai_analyses",
         verbose_name=_("created by"),
+    )
+    # Само за AI Mentor: беседата, към която принадлежи въпросът.
+    conversation = models.ForeignKey(
+        MentorConversation,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="turns",
+        verbose_name=_("conversation"),
     )
     analysis_type = models.CharField(_("analysis type"), max_length=32, choices=AnalysisType.choices)
     status = models.CharField(_("status"), max_length=16, choices=AnalysisStatus.choices)
@@ -69,6 +113,11 @@ class AIAnalysis(models.Model):
                 condition=(Q(status=AnalysisStatus.SUCCESS) & Q(result__isnull=False) & Q(error_code=""))
                 | (Q(status=AnalysisStatus.FAILED) & ~Q(error_code="")),
                 name="ai_engine_analysis_result_matches_status",
+            ),
+            models.CheckConstraint(
+                condition=(Q(analysis_type=AnalysisType.MENTOR) & Q(conversation__isnull=False))
+                | (~Q(analysis_type=AnalysisType.MENTOR) & Q(conversation__isnull=True)),
+                name="ai_engine_analysis_conversation_only_for_mentor",
             ),
         ]
         indexes = [

@@ -36,7 +36,9 @@ backend/
   services/      # бизнес логика: analytics, imports, ai, forecasting
   tests/
 frontend/
-  src/
+  src/app/         # страници (Next.js App Router)
+  src/components/  # общи компоненти и защита на маршрутите
+  src/lib/         # API клиент, състояние на входа, типове, текстове
   public/
 infrastructure/
   docker/
@@ -262,3 +264,25 @@ Dockerfile-ите са в `infrastructure/docker/`. Портовете на хо
 Статуси: `new → accepted | rejected`, `accepted → done`; връщане към `new` няма, недопустима смяна е 400. При всяка нова генерация (и при `no_signals`) неразгледаните препоръки (`new`) стават `superseded`, а `accepted`, `rejected` и `done` остават. Пази се кой и кога е сменил статуса.
 
 Грешките на AI са както при анализа на отзиви (429, 503, 502).
+
+## Frontend
+
+Next.js (App Router) + TypeScript + Tailwind CSS. Адресът на API е в `NEXT_PUBLIC_API_URL`.
+
+Локално без Docker (от `frontend/`):
+
+```bash
+npm ci
+npm run dev        # http://localhost:3000
+npm run typecheck && npm run lint && npm run build
+```
+
+Вход чрез сесия на Django:
+
+- всички заявки са с `credentials: "include"`; POST/PATCH/DELETE изпращат `X-CSRFToken` с токена от `GET /api/auth/csrf/`;
+- след вход, регистрация и изход токенът се взима наново; при 403 `CSRF Failed` заявката се повтаря веднъж с нов токен;
+- frontend и API трябва да са на един и същ site (напр. `localhost` с различни портове), а адресът на frontend — в `CORS_ALLOWED_ORIGINS` и `CSRF_TRUSTED_ORIGINS`.
+
+Страници: `/login`, `/register`, `/forgot-password`, `/reset-password` (линкът от писмото), `/onboarding` (създаване на бизнес) и `/dashboard`. Без вход всяка защитена страница води към `/login?next=…` (`next` приема само вътрешен път), а потребител без бизнес отива на `/onboarding`. Избраният бизнес се помни в `localStorage` и се сменя от шапката. Проверката на правата остава в API.
+
+Всички текстове на интерфейса са в `src/lib/messages.ts`.

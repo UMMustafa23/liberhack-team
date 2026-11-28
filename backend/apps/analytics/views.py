@@ -7,6 +7,9 @@ API за анализ: /api/businesses/{business_pk}/analytics/...
     ?date_from=YYYY-MM-DD&date_to=YYYY-MM-DD
 Без двете дати — последните 30 дни, включително днес. Само date_from — до днес;
 само date_to — 30 дни, завършващи на date_to.
+
+Ценовият асистент (pricing) само изчислява: и симулаторът (POST) не записва
+нищо, затова е достъпен и за viewer.
 """
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -18,6 +21,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.businesses.filters import parse_choice, parse_date, parse_int
+from apps.analytics.serializers import PriceSimulationSerializer, PricingQuerySerializer
 from apps.businesses.mixins import BusinessScopedMixin
 from services.analytics.metrics import overview
 from services.analytics.periods import (
@@ -27,6 +31,7 @@ from services.analytics.periods import (
     Granularity,
     Period,
 )
+from services.analytics.pricing import pricing_overview, simulate_price
 from services.analytics.products import DEFAULT_TOP_LIMIT, MAX_TOP_LIMIT, ProductOrdering, top_products
 from services.analytics.timeseries import sales_timeseries
 
@@ -101,3 +106,51 @@ class TopProductsView(AnalyticsView):
         limit = parse_int(params, "limit", min_value=1, max_value=MAX_TOP_LIMIT) or DEFAULT_TOP_LIMIT
         order_by = parse_choice(params, "order_by", ProductOrdering) or ProductOrdering.REVENUE
         return Response(to_json(top_products(self.business, period, limit=limit, order_by=order_by)))
+
+
+class PricingView(AnalyticsView):
+    """
+    GET .../analytics/pricing/?target_margin_pct=0..99.99 (по подразбиране 30)
+        &include_inactive=true|false&order_by=margin|name|units
+    Марж, надценка и цена за целевия марж за всеки продукт + продажбите за периода.
+    """
+
+    def get(self, request, *args, **kwargs):
+        params = request.query_params
+        period = self.get_period(params)
+        query = PricingQuerySerializer(data=params)
+        query.is_valid(raise_exception=True)
+        return Response(to_json(pricing_overview(self.business, period, **query.validated_data)))
+
+
+class PriceSimulationView(AnalyticsView):
+    """
+    POST .../analytics/pricing/simulate/
+    {"product_id", "new_price", "unit_cost"?, "target_margin_pct"?, "date_from"?, "date_to"?}
+
+    Само изчисление: цената на продукта не се променя, затова стига роля viewer.
+    """
+
+    http_method_names = ["post", "options"]
+
+    def get_required_role(self, request):
+        return self.read_role
+
+    def post(self, request, *args, **kwargs):
+        data = request.data
+        # Датите идват в JSON тялото; parse_date очаква низове.
+        period = self.get_period(
+            {name: str(data[name]) for name in ("date_from", "date_to") if data.get(name) is not None}
+        )
+        serializer = PriceSimulationSerializer(data=data, context={"business": self.business})
+        serializer.is_valid(raise_exception=True)
+        values = serializer.validated_data
+        result = simulate_price(
+            self.business,
+            values["product"],
+            values["new_price"],
+            period,
+            target_margin_pct=values["target_margin_pct"],
+            unit_cost=values.get("unit_cost"),
+        )
+        return Response(to_json(result))

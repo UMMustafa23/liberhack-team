@@ -1,0 +1,104 @@
+{
+  "url": "https://example.bg/danak-mps",
+  "title": "Данък върху превозните средства",
+  "lang": "bg",
+  "base_font_px": 13,
+  "page_colors": {
+    "bg": "#ffffff",
+    "text": "#666666"
+  },
+  "elements": [
+    {
+      "id": "e1",
+      "tag": "button",
+      "role": "button",
+      "text": "Вход",
+      "region": "header",
+      "font_px": 12,
+      "fg": "#999999",
+      "bg": "#eeeeee",
+      "w": 60,
+      "h": 22,
+      "contrast": 2.5
+    },
+    {
+      "id": "e2",
+      "tag": "button",
+      "role": "button",
+      "text": "",
+      "region": "header",
+      "w": 20,
+      "h": 20
+    },
+    {
+      "id": "e3",
+      "tag": "a",
+      "role": "link",
+      "text": "Плащане на данъци",
+      "region": "nav",
+      "font_px": 12,
+      "fg": "#7a8fb0",
+      "bg": "#ffffff",
+      "w": 110,
+      "h": 16,
+      "contrast": 3.3
+    },
+    {
+      "id": "e4",
+      "tag": "h1",
+      "role": "heading",
+      "text": "Данък върху превозните средства",
+      "region": "main",
+      "font_px": 18,
+      "fg": "#333333",
+      "bg": "#ffffff",
+      "contrast": 12.6
+    },
+    {
+      "id": "e5",
+      "tag": "p",
+      "role": "paragraph",
+      "text": "Данъчно задължените лица, притежаващи моторни превозни средства, следва да заплатят дължимия данък върху превозните сред",
+      "region": "main",
+      "font_px": 13,
+      "fg": "#666666",
+      "bg": "#ffffff",
+      "full_text": "Данъчно задължените лица, притежаващи моторни превозни средства, следва да заплатят дължимия данък върху превозните средства на две равни вноски в срок до 30 юни и до 31 октомври на годината, за която е дължим. На предплатилите за цялата година в срок до 30 април се прави отстъпка 5 на сто.",
+      "contrast": 5.7
+    },
+    {
+      "id": "e6",
+      "tag": "img",
+      "role": "img",
+      "text": "",
+      "region": "main",
+      "src": "https://example.bg/images/srokove.png",
+      "w": 320,
+      "h": 200
+    },
+    {
+      "id": "e7",
+      "tag": "a",
+      "role": "link",
+      "text": "Платете онлайн",
+      "region": "main",
+      "font_px": 12,
+      "fg": "#7a8fb0",
+      "bg": "#ffffff",
+      "w": 90,
+      "h": 16,
+      "contrast": 3.3
+    },
+    {
+      "id": "e8",
+      "tag": "div",
+      "role": "banner",
+      "text": "Спечелете награди! Кликнете тук",
+      "region": "aside",
+      "font_px": 14,
+      "fg": "#ff0000",
+      "bg": "#ffff00",
+      "contrast": 3.7
+    }
+  ]
+}

@@ -341,6 +341,30 @@ HEALTH_SCORE = {
 }
 
 
+# --- LLM / AI (стъпка 15) ---
+# Ключът се чете само тук и не излиза извън сървъра (вж. services/ai/client.py).
+# LLM_PROVIDER: openai (и OpenAI-съвместими API през LLM_BASE_URL) или fake (без мрежа).
+LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "openai").strip().lower()
+if LLM_PROVIDER not in {"openai", "fake"}:
+    raise ImproperlyConfigured("LLM_PROVIDER трябва да е openai или fake.")
+LLM_API_KEY = os.environ.get("LLM_API_KEY", "")
+LLM_MODEL = os.environ.get("LLM_MODEL", "")
+LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "")
+LLM_TIMEOUT_SECONDS = env_positive_int("LLM_TIMEOUT_SECONDS", 60)
+LLM_MAX_RETRIES = env_int("LLM_MAX_RETRIES", 2)
+LLM_MAX_OUTPUT_TOKENS = env_positive_int("LLM_MAX_OUTPUT_TOKENS", 2000)
+# Ниска температура: обясненията трябва да са стабилни, а не „творчески“.
+# Празно = не се подава (някои модели не я приемат).
+_llm_temperature = os.environ.get("LLM_TEMPERATURE", "0.2").strip()
+try:
+    LLM_TEMPERATURE = float(_llm_temperature) if _llm_temperature else None
+except ValueError:
+    raise ImproperlyConfigured("LLM_TEMPERATURE трябва да е число.")
+# Лимити: на потребител и на бизнес в минута, на бизнес на ден.
+LLM_RATE_LIMIT_PER_MINUTE = env_positive_int("LLM_RATE_LIMIT_PER_MINUTE", 20)
+LLM_RATE_LIMIT_PER_DAY = env_positive_int("LLM_RATE_LIMIT_PER_DAY", 200)
+
+
 # --- Логове ---
 LOGGING = {
     "version": 1,

@@ -1,4 +1,5 @@
 from services.ai.schemas.base import AIResult
 from services.ai.schemas.insights import BusinessInsights, Insight
+from services.ai.schemas.reviews import Complaint, ReviewAnalysis, ReviewTheme
 
-__all__ = ["AIResult", "BusinessInsights", "Insight"]
+__all__ = ["AIResult", "BusinessInsights", "Complaint", "Insight", "ReviewAnalysis", "ReviewTheme"]

@@ -45,6 +45,7 @@ def run_analysis(
     task: str,
     snapshot: dict,
     schema: type[AIResult],
+    postprocess=None,
 ) -> AIAnalysis:
     """
     Изпълнява анализа и връща успешния AIAnalysis.
@@ -52,6 +53,8 @@ def run_analysis(
     При надвишен лимит нищо не се записва.
 
     snapshot["metrics"] (dict) съдържа показателите, които моделът може да цитира.
+    postprocess(result, snapshot) -> dict — допълнителна проверка/обработка на
+    резултата за конкретния вид анализ; може да вдигне AIError.
     """
     user_id = user.pk if user is not None and user.is_authenticated else None
     check_rate_limit(business_id=business.pk, user_id=user_id)
@@ -77,6 +80,8 @@ def run_analysis(
         record.duration_ms = response.duration_ms
         result = _parse(response.content, schema)
         check_grounding(result, clean_snapshot, metric_keys=metric_keys)
+        if postprocess is not None:
+            result = postprocess(result, clean_snapshot)
     except AIRateLimitExceeded:
         raise
     except AIError as exc:

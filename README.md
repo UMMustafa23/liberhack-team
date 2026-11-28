@@ -174,7 +174,7 @@ Dockerfile-ите са в `infrastructure/docker/`. Портовете на хо
 
 ## AI слой
 
-Общата инфраструктура за работа с LLM е в `backend/services/ai/`, а записите — в модела `AIAnalysis` (`apps/ai_engine`). Публичните endpoint-и идват със следващите стъпки (Review Intelligence, AI Mentor, препоръки).
+Общата инфраструктура за работа с LLM е в `backend/services/ai/`, а записите — в модела `AIAnalysis` (`apps/ai_engine`). Първият публичен endpoint е анализът на отзиви (по-долу); AI Mentor и препоръките идват със следващите стъпки.
 
 Поток на един анализ (`services/ai/runner.py`, `run_analysis`):
 
@@ -200,3 +200,16 @@ Dockerfile-ите са в `infrastructure/docker/`. Портовете на хо
 | `LLM_RATE_LIMIT_PER_MINUTE`, `LLM_RATE_LIMIT_PER_DAY` | `20`, `200` | Лимити на заявките |
 
 Докато кешът е в паметта (LocMem), лимитите важат за един процес; при няколко worker-а кешът трябва да мине на Redis.
+
+## Анализ на отзиви (Review Intelligence)
+
+`POST /api/businesses/{id}/reviews/analysis/` с `{"date_from"?, "date_to"?}` пуска нов анализ (роля editor и нагоре, защото харчи от лимита на LLM). Без дати — последните 90 дни, най-много 365 дни. `GET .../reviews/analysis/` и `GET .../reviews/analysis/{analysis_id}/` връщат предишните анализи (роля viewer и нагоре).
+
+Как работи (`services/ai/reviews.py`):
+
+1. Броят отзиви, средната оценка и разпределението по звезди се изчисляват в Python и се подават като `metrics`.
+2. На модела отиват най-много 200 от последните отзиви с текст (до 1000 символа всеки): само id, оценка, дата и текст, след махане на личните данни. Под 3 отзива с текст се връща 400 `not_enough_reviews`, без заявка към LLM.
+3. Моделът връща `summary`, `positive_themes`, `complaints` (със `severity` и `suggested_action`) и `data_gaps`. За всяка тема посочва `review_ids`; `mention_count` се изчислява от тях на сървъра. Id, което не е подадено, е грешка `ai_ungrounded_response`.
+4. На модела е забранено да споменава имена и контакти и да цитира отзивите дословно; самите отзиви се показват по `review_ids`.
+
+Грешки на AI: 429 `ai_rate_limited` (с `Retry-After`), 503 `ai_not_configured`, 502 за останалите (`ai_provider_error`, `ai_invalid_response`, `ai_ungrounded_response`). Отговорът съдържа `error_code`, `detail` и `analysis_id` на записания неуспешен опит.

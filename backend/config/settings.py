@@ -38,10 +38,23 @@ def env_list(name: str, default: str = "") -> list[str]:
     return [item.strip() for item in os.environ.get(name, default).split(",") if item.strip()]
 
 
+def env_int(name: str, default: int) -> int:
+    value = os.environ.get(name)
+    if value is None or value.strip() == "":
+        return default
+    try:
+        return int(value)
+    except ValueError:
+        raise ImproperlyConfigured(f"Променливата на средата {name} трябва да е цяло число.")
+
+
 # --- Сигурност ---
 SECRET_KEY = env_str("DJANGO_SECRET_KEY")
 DEBUG = env_bool("DJANGO_DEBUG", default=False)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
+
+# Адрес на frontend (Next.js) — за линковете в имейлите.
+FRONTEND_URL = env_str("FRONTEND_URL", "http://localhost:3000")
 
 INSECURE_VALUES = {"change-me", "changeme", "secret", "password"}
 
@@ -56,6 +69,8 @@ if not DEBUG:
         problems.append("DJANGO_ALLOWED_HOSTS е празен или съдържа '*'")
     if os.environ.get("POSTGRES_PASSWORD", "").lower() in INSECURE_VALUES | {""}:
         problems.append("POSTGRES_PASSWORD е празна или стойност по подразбиране")
+    if not FRONTEND_URL.startswith("https://"):
+        problems.append("FRONTEND_URL трябва да започва с https://")
     if problems:
         raise ImproperlyConfigured(
             "Несигурна production конфигурация (DJANGO_DEBUG=False): " + "; ".join(problems)
@@ -183,8 +198,55 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
 
+# --- Сесии и CSRF (вход чрез сесия на Django) ---
+# Frontend и API трябва да са на един и същ "site" (напр. app.example.bg и
+# api.example.bg), иначе браузърът не изпраща cookie-тата при SameSite=Lax.
+SESSION_COOKIE_AGE = env_int("SESSION_COOKIE_AGE", 60 * 60 * 24 * 14)  # 2 седмици
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+# JS на frontend чете CSRF токена и го изпраща в хедъра X-CSRFToken.
+CSRF_COOKIE_HTTPONLY = False
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", os.environ.get("CORS_ALLOWED_ORIGINS", ""))
+
+
 # --- CORS ---
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
+# Позволява на браузъра да изпраща session и CSRF cookie към API.
+CORS_ALLOW_CREDENTIALS = True
+
+
+# --- Кеш ---
+# Засега локален кеш в паметта (ползва се от throttling). Лимитите важат за
+# един процес; при няколко worker-а/контейнера кешът ще мине на Redis.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "growthbuddy",
+    }
+}
+
+
+# --- Имейл ---
+# В dev писмата се печатат в конзолата; в production — SMTP от .env.
+EMAIL_BACKEND = env_str(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend"
+    if DEBUG
+    else "django.core.mail.backends.smtp.EmailBackend",
+)
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
+EMAIL_PORT = env_int("EMAIL_PORT", 587)
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", default=True)
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = env_str("DEFAULT_FROM_EMAIL", "GrowthBuddy AI <no-reply@localhost>")
+
+# Линкът за нова парола важи 1 час (по подразбиране в Django е 3 дни).
+PASSWORD_RESET_TIMEOUT = env_int("PASSWORD_RESET_TIMEOUT", 60 * 60)
+# Страница във frontend, към която води линкът (получава ?uid=...&token=...).
+PASSWORD_RESET_FRONTEND_PATH = "/reset-password"
 
 
 # --- Django REST Framework ---
@@ -204,6 +266,19 @@ REST_FRAMEWORK = {
         "rest_framework.parsers.JSONParser",
     ],
     "DATETIME_FORMAT": "iso-8601",
+    # APIClient в тестовете изпраща JSON (единственият разрешен parser).
+    "TEST_REQUEST_DEFAULT_FORMAT": "json",
+    # Лимити за публичните auth endpoint-и (ScopedRateThrottle, по IP адрес).
+    "DEFAULT_THROTTLE_RATES": {
+        "login": os.environ.get("THROTTLE_RATE_LOGIN", "5/min"),
+        "register": os.environ.get("THROTTLE_RATE_REGISTER", "5/hour"),
+        "password_reset": os.environ.get("THROTTLE_RATE_PASSWORD_RESET", "3/hour"),
+        "password_reset_confirm": os.environ.get("THROTTLE_RATE_PASSWORD_RESET_CONFIRM", "10/hour"),
+        "password_change": os.environ.get("THROTTLE_RATE_PASSWORD_CHANGE", "5/hour"),
+    },
+    # Брой доверени reverse proxy-та пред Django. 0 = IP от REMOTE_ADDR,
+    # без да се вярва на X-Forwarded-For (иначе лимитът се заобикаля лесно).
+    "NUM_PROXIES": env_int("NUM_PROXIES", 0),
 }
 
 if DEBUG:

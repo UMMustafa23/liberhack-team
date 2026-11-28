@@ -16,4 +16,5 @@ urlpatterns = [
     path(f"{BUSINESS_DATA}sales/", include("apps.sales.urls", namespace="sales")),
     path(f"{BUSINESS_DATA}expenses/", include("apps.expenses.urls", namespace="expenses")),
     path(f"{BUSINESS_DATA}reviews/", include("apps.reviews.urls", namespace="reviews")),
+    path(f"{BUSINESS_DATA}imports/", include("apps.data_import.urls", namespace="imports")),
 ]

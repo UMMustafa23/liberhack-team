@@ -275,6 +275,8 @@ REST_FRAMEWORK = {
         "password_reset": os.environ.get("THROTTLE_RATE_PASSWORD_RESET", "3/hour"),
         "password_reset_confirm": os.environ.get("THROTTLE_RATE_PASSWORD_RESET_CONFIRM", "10/hour"),
         "password_change": os.environ.get("THROTTLE_RATE_PASSWORD_CHANGE", "5/hour"),
+        # Качване на файлове за импорт (по потребител).
+        "import_upload": os.environ.get("THROTTLE_RATE_IMPORT_UPLOAD", "30/hour"),
     },
     # Брой доверени reverse proxy-та пред Django. 0 = IP от REMOTE_ADDR,
     # без да се вярва на X-Forwarded-For (иначе лимитът се заобикаля лесно).
@@ -285,6 +287,29 @@ if DEBUG:
     REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"].append(
         "rest_framework.renderers.BrowsableAPIRenderer"
     )
+
+
+# --- Импорт на файлове (CSV/XLSX) ---
+def env_positive_int(name: str, default: int) -> int:
+    value = env_int(name, default)
+    if value <= 0:
+        raise ImproperlyConfigured(f"Променливата на средата {name} трябва да е положително число.")
+    return value
+
+
+MB = 1024 * 1024
+IMPORT_MAX_FILE_SIZE = env_positive_int("IMPORT_MAX_FILE_SIZE_MB", 10) * MB
+IMPORT_MAX_ROWS = env_positive_int("IMPORT_MAX_ROWS", 50_000)
+IMPORT_MAX_COLUMNS = env_positive_int("IMPORT_MAX_COLUMNS", 100)
+# Защита от zip бомби: XLSX е ZIP архив и трябва да се провери преди отваряне.
+IMPORT_XLSX_MAX_UNCOMPRESSED_SIZE = env_positive_int("IMPORT_XLSX_MAX_UNCOMPRESSED_MB", 100) * MB
+IMPORT_XLSX_MAX_COMPRESSION_RATIO = env_positive_int("IMPORT_XLSX_MAX_COMPRESSION_RATIO", 100)
+IMPORT_XLSX_MAX_ENTRIES = 1000
+# Частно хранилище за качените файлове: извън MEDIA_ROOT, без URL, не се сервира от web сървъра.
+IMPORT_STORAGE_ROOT = Path(os.environ.get("IMPORT_STORAGE_ROOT") or BASE_DIR / "private_media")
+# Права на файловете и папките на диска (само собственик + група).
+FILE_UPLOAD_PERMISSIONS = 0o640
+FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o750
 
 
 # --- Логове ---

@@ -13,7 +13,9 @@ RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 COPY frontend/ .
 
 # Образът node вече има потребител "node" (uid 1000).
-RUN chown -R node:node /app
+# .next се създава предварително: иначе Docker създава точката на монтиране
+# на volume-а frontend_next като root и next dev пада с EACCES.
+RUN mkdir -p .next && chown -R node:node /app
 USER node
 
 EXPOSE 3000

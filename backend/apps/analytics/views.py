@@ -23,6 +23,7 @@ from rest_framework.views import APIView
 from apps.businesses.filters import parse_choice, parse_date, parse_int
 from apps.analytics.serializers import PriceSimulationSerializer, PricingQuerySerializer
 from apps.businesses.mixins import BusinessScopedMixin
+from services.analytics.health import health_score
 from services.analytics.metrics import overview
 from services.analytics.periods import (
     DEFAULT_PERIOD_DAYS,
@@ -106,6 +107,17 @@ class TopProductsView(AnalyticsView):
         limit = parse_int(params, "limit", min_value=1, max_value=MAX_TOP_LIMIT) or DEFAULT_TOP_LIMIT
         order_by = parse_choice(params, "order_by", ProductOrdering) or ProductOrdering.REVENUE
         return Response(to_json(top_products(self.business, period, limit=limit, order_by=order_by)))
+
+
+class HealthScoreView(AnalyticsView):
+    """
+    GET .../analytics/health-score/?date_from=&date_to=
+    Business Health Score: обща оценка, компоненти с тегла и принос, фактори, пълнота на данните.
+    """
+
+    def get(self, request, *args, **kwargs):
+        period = self.get_period(request.query_params)
+        return Response(to_json(health_score(self.business, period)))
 
 
 class PricingView(AnalyticsView):

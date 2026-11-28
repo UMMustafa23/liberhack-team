@@ -318,6 +318,29 @@ FILE_UPLOAD_PERMISSIONS = 0o640
 FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o750
 
 
+# --- Business Health Score (стъпка 13) ---
+# Частична настройка върху стойностите по подразбиране от
+# services/analytics/health.py (DEFAULT_HEALTH_SCORE); всичко незададено остава.
+# Компоненти: sales, expenses, profitability, sales_trend, customer_rating —
+# всеки с weight (тегло) и праговете bad (0 точки) и good (100 точки).
+# category_overrides задава други прагове/тегла за категория бизнес (Business.category), напр.:
+#     "category_overrides": {"bakery": {"profitability": {"bad": 0, "good": 15}}}
+# Конфигурацията се проверява при `manage.py check` (грешка → ImproperlyConfigured).
+HEALTH_SCORE = {
+    "components": {
+        "sales": {"weight": 20, "bad": 30, "good": 80},
+        "expenses": {"weight": 20, "bad": 25, "good": 0},
+        "profitability": {"weight": 25, "bad": 0, "good": 20},
+        "sales_trend": {"weight": 20, "bad": -20, "good": 20},
+        "customer_rating": {"weight": 15, "bad": "3.0", "good": "4.7"},
+    },
+    "category_overrides": {},
+    "status_thresholds": {"good": 70, "needs_improvement": 40},
+    "min_reviews": 3,
+    "min_completeness_pct": 40,
+}
+
+
 # --- Логове ---
 LOGGING = {
     "version": 1,

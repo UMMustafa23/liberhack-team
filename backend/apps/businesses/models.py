@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.contrib.postgres.fields import ArrayField
 from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import Q
@@ -34,6 +35,24 @@ class DataSource(models.TextChoices):
     INTEGRATION = "integration", _("Integration")
 
 
+class Weekday(models.IntegerChoices):
+    """Дни от седмицата както в date.weekday(): понеделник = 0 … неделя = 6."""
+
+    MONDAY = 0, _("Monday")
+    TUESDAY = 1, _("Tuesday")
+    WEDNESDAY = 2, _("Wednesday")
+    THURSDAY = 3, _("Thursday")
+    FRIDAY = 4, _("Friday")
+    SATURDAY = 5, _("Saturday")
+    SUNDAY = 6, _("Sunday")
+
+
+def all_weekdays() -> list[int]:
+    # По подразбиране бизнесът работи всеки ден — така никой не получава
+    # по-ниска оценка за редовност на продажбите без изрична настройка.
+    return list(Weekday.values)
+
+
 class Business(models.Model):
     """
     Профил на бизнес (пекарна, кафе, салон и т.н.).
@@ -62,6 +81,14 @@ class Business(models.Model):
     currency = models.CharField(
         _("currency"), max_length=3, choices=Currency.choices, default=Currency.EUR
     )
+    # Работни дни (Weekday) — за редовността на продажбите в Business Health Score.
+    working_days = ArrayField(
+        models.PositiveSmallIntegerField(choices=Weekday.choices),
+        verbose_name=_("working days"),
+        size=7,
+        default=all_weekdays,
+        help_text=_("Days of the week the business is open: 0 = Monday … 6 = Sunday."),
+    )
     members = models.ManyToManyField(
         settings.AUTH_USER_MODEL,
         through="BusinessMembership",
@@ -88,10 +115,16 @@ class Business(models.Model):
                 condition=Q(country__regex=r"^[A-Z]{2}$"),
                 name="businesses_business_country_iso2",
             ),
+            # Поне един работен ден и само стойности 0–6.
+            models.CheckConstraint(
+                condition=Q(working_days__len__gte=1) & Q(working_days__contained_by=Weekday.values),
+                name="businesses_business_working_days_valid",
+            ),
         ]
 
     Category = BusinessCategory
     Currency = Currency
+    Weekday = Weekday
 
     def __str__(self):
         return self.name

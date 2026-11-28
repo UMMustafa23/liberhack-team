@@ -23,6 +23,17 @@ class Currency(models.TextChoices):
     GBP = "GBP", _("British pound")
 
 
+class DataSource(models.TextChoices):
+    """Откъде е дошъл записът (продажба, разход, отзив)."""
+
+    # Въведен ръчно през интерфейса/API.
+    MANUAL = "manual", _("Manual entry")
+    # Импортиран от CSV/XLSX файл (стъпка 8+).
+    IMPORT = "import", _("File import")
+    # Получен от външна интеграция (Shopify, WooCommerce и т.н.).
+    INTEGRATION = "integration", _("Integration")
+
+
 class Business(models.Model):
     """
     Профил на бизнес (пекарна, кафе, салон и т.н.).

@@ -102,6 +102,9 @@ class ImportBatch(models.Model):
         _("status"), max_length=16, choices=ImportStatus.choices, default=ImportStatus.UPLOADED
     )
     columns = models.JSONField(_("columns"), default=list, blank=True)
+    # {поле: име на колона | null} — вж. services/imports/mapping.py. При качване се попълва
+    # автоматично (предложение); статус MAPPED означава, че потребителят го е потвърдил.
+    column_mapping = models.JSONField(_("column mapping"), default=dict, blank=True)
     row_count = models.PositiveIntegerField(_("data rows"), default=0)
     imported_records = models.PositiveIntegerField(_("imported records"), default=0)
     rejected_records = models.PositiveIntegerField(_("rejected records"), default=0)

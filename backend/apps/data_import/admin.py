@@ -25,6 +25,7 @@ class ImportBatchAdmin(admin.ModelAdmin):
         "sha256",
         "status",
         "columns",
+        "column_mapping",
         "row_count",
         "imported_records",
         "rejected_records",

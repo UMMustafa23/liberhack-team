@@ -3,6 +3,7 @@ from rest_framework import serializers
 from apps.data_import.models import ImportBatch, ImportDataType
 from services.imports.errors import ImportFileError
 from services.imports.file_checks import inspect_upload
+from services.imports.mapping import clean_mapping, detect_mapping, mapping_errors
 
 
 class ImportBatchSerializer(serializers.ModelSerializer):
@@ -18,6 +19,7 @@ class ImportBatchSerializer(serializers.ModelSerializer):
             "file_size",
             "status",
             "columns",
+            "column_mapping",
             "row_count",
             "imported_records",
             "rejected_records",
@@ -62,6 +64,7 @@ class ImportUploadSerializer(serializers.Serializer):
             file_size=inspected.file_size,
             sha256=inspected.sha256,
             columns=inspected.table.columns,
+            column_mapping=detect_mapping(validated_data["data_type"], inspected.table.columns),
             row_count=inspected.table.row_count,
         )
         try:
@@ -72,3 +75,19 @@ class ImportUploadSerializer(serializers.Serializer):
                 batch.file.storage.delete(batch.file.name)
             raise
         return batch
+
+
+class ColumnMappingSerializer(serializers.Serializer):
+    """
+    PUT .../imports/{id}/mapping/ — {"mapping": {поле: колона | null}}.
+    Липсващите полета се приемат за null. batch се подава в context.
+    """
+
+    mapping = serializers.DictField(child=serializers.JSONField(allow_null=True), allow_empty=True)
+
+    def validate_mapping(self, value):
+        batch = self.context["batch"]
+        errors = mapping_errors(batch.data_type, batch.columns, value)
+        if errors:
+            raise serializers.ValidationError(errors)
+        return clean_mapping(batch.data_type, value)

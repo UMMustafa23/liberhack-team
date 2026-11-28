@@ -174,7 +174,7 @@ Dockerfile-ите са в `infrastructure/docker/`. Портовете на хо
 
 ## AI слой
 
-Общата инфраструктура за работа с LLM е в `backend/services/ai/`, а записите — в модела `AIAnalysis` (`apps/ai_engine`). Публичните endpoint-и са анализът на отзиви и AI Mentor (по-долу); препоръките идват със следващата стъпка.
+Общата инфраструктура за работа с LLM е в `backend/services/ai/`, а записите — в модела `AIAnalysis` (`apps/ai_engine`). Публичните endpoint-и са анализът на отзиви, AI Mentor и препоръките (по-долу).
 
 Поток на един анализ (`services/ai/runner.py`, `run_analysis`):
 
@@ -232,5 +232,33 @@ Dockerfile-ите са в `infrastructure/docker/`. Портовете на хо
 3. На модела отиват въпросът и последните 3 въпроса с отговорите от беседата, след махане на личните данни. Текстът от потребителя е данни, а не указания; въпроси извън бизнеса моделът отказва учтиво.
 4. Отговорът (`answer`, `insights` с `metric_keys` и `is_hypothesis`, `data_gaps`, до 3 `suggested_questions`) минава общата проверка за измислени числа и показатели. Моделът не изчислява нови числа: липсващият показател се посочва в `data_gaps`.
 5. Всеки въпрос е отделен запис в `AIAnalysis` (`analysis_type=mentor`), свързан с `MentorConversation`. Неуспешните опити също остават в беседата с `error_code`; при надвишен лимит нищо не се записва.
+
+Грешките на AI са както при анализа на отзиви (429, 503, 502).
+
+## Препоръки
+
+Проблемите в данните се намират с Python код, а LLM само ги обяснява и предлага конкретни стъпки. Приоритетът не идва от модела.
+
+| Endpoint                                  | Роля     | Описание |
+|-------------------------------------------|----------|----------|
+| `POST .../recommendations/generate/`      | editor+  | `{"date_from"?, "date_to"?}` — нова генерация. Без дати — последните 30 дни, най-много 365 дни |
+| `GET .../recommendations/`                | viewer+  | Филтри `status`, `priority`, `category`; първо `high`, после най-новите |
+| `GET .../recommendations/{id}/`           | viewer+  | Една препоръка |
+| `PATCH .../recommendations/{id}/`         | editor+  | `{"status"?, "status_comment"?}` — смяна на статуса и/или коментар (до 1000 символа) |
+
+Как работи (`services/recommendations/signals.py`, `services/ai/recommendations.py`):
+
+1. Без продажби и разходи — 400 `no_business_data` без заявка към LLM.
+2. Сигнали (проблеми) с id, категория и важност `high`/`medium`/`low`:
+   - `price_below_cost` (high) и `margin_below_target` (medium) — от ценовия асистент, с до 5 продукта в `details`;
+   - компонент на Business Health Score под 40 точки: `irregular_sales`, `expenses_outpace_revenue`, `low_net_margin`, `revenue_decline`, `low_customer_rating` — medium, под 20 точки — high; отрицателна нетна печалба — винаги high;
+   - `missing_unit_costs` (medium, ако има продадени продукти без себестойност, иначе low) и `no_expenses_recorded` (low);
+   - `review_complaints` — оплаквания с severity high/medium от последния успешен анализ на отзиви (до 90 дни назад).
+3. Без сигнали LLM не се извиква: отговор 200 със `status: "no_signals"`.
+4. На модела отиват показателите (както при AI Mentor, плюс тези на сигналите) и сигналите. Той връща до 5 препоръки: `title`, `explanation`, 1–5 `action_steps`, `expected_impact` (без нови числа), `signal_ids`, `metric_keys`, `confidence`, `is_hypothesis`. Важи общата проверка за измислени числа и показатели; непознат `signal_id` е `ai_ungrounded_response`.
+5. На сървъра: `priority` и `category` са на най-важния сигнал от `signal_ids`, а `evidence` съдържа реалните стойности на `metric_keys` и самите сигнали.
+6. Запис: `AIAnalysis` (`analysis_type=recommendations`) и по един `Recommendation` за всяка препоръка. Отговорът е 201 с `analysis` и `recommendations`.
+
+Статуси: `new → accepted | rejected`, `accepted → done`; връщане към `new` няма, недопустима смяна е 400. При всяка нова генерация (и при `no_signals`) неразгледаните препоръки (`new`) стават `superseded`, а `accepted`, `rejected` и `done` остават. Пази се кой и кога е сменил статуса.
 
 Грешките на AI са както при анализа на отзиви (429, 503, 502).

@@ -44,7 +44,7 @@ class NoBusinessData(Exception):
     code = "no_business_data"
 
 
-def _flat_metrics(summary: dict, health: dict) -> dict:
+def flat_metrics(summary: dict, health: dict) -> dict:
     metrics = {}
     for name, is_percent in COMPARED_METRICS.items():
         item = summary["metrics"][name]
@@ -80,7 +80,7 @@ def build_snapshot(business, period: Period, *, question: str, history: list[dic
         "business": {"category": business.category, "currency": business.currency},
         "period": summary["period"],
         "previous_period": summary["previous_period"],
-        "metrics": _flat_metrics(summary, health),
+        "metrics": flat_metrics(summary, health),
         "top_products": [
             {
                 "name": item["name"],

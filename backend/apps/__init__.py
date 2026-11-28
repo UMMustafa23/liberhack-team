@@ -1,1 +1,1 @@
-"""Django приложения на GrowthBuddy AI."""
+"""Django приложения на Growlytics."""

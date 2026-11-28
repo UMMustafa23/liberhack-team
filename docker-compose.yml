@@ -1,11 +1,11 @@
-# GrowthBuddy AI — среда за локална разработка.
+# Growlytics — среда за локална разработка.
 #
 # Стартиране:   docker compose up --build
 # С Redis:      docker compose --profile redis up --build
 #
 # Всички стойности идват от .env (вж. .env.example).
 
-name: growthbuddy
+name: growlytics
 
 services:
   db:

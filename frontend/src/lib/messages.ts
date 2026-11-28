@@ -2,7 +2,7 @@
 import type { BusinessCategory, BusinessRole, Currency, Weekday } from "@/lib/types";
 
 export const t = {
-  appName: "GrowthBuddy AI",
+  appName: "Growlytics",
   tagline: "AI помощник за растежа на малкия бизнес",
 
   common: {
@@ -65,7 +65,7 @@ export const t = {
   onboarding: {
     title: "Да опознаем вашия бизнес",
     intro:
-      "Тези данни помагат на GrowthBuddy да анализира числата и да дава препоръки, подходящи за вас.",
+      "Тези данни помагат на Growlytics да анализира числата и да дава препоръки, подходящи за вас.",
     addAnotherTitle: "Нов бизнес",
     name: "Име на бизнеса",
     category: "Вид бизнес",

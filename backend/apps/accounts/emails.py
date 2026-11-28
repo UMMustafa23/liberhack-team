@@ -35,7 +35,7 @@ def send_password_reset_email(user) -> None:
         "reset_url": build_password_reset_url(user),
         "timeout_minutes": settings.PASSWORD_RESET_TIMEOUT // 60,
     }
-    subject = _("Password reset for GrowthBuddy AI")
+    subject = _("Password reset for Growlytics")
     body = render_to_string("accounts/password_reset_email.txt", context)
     try:
         send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [user.email])

@@ -17,7 +17,7 @@ import {
 import { ApiError, authApi, businessApi } from "@/lib/api";
 import type { Business, RegisterInput, User } from "@/lib/types";
 
-const BUSINESS_STORAGE_KEY = "growthbuddy.businessId";
+const BUSINESS_STORAGE_KEY = "growlytics.businessId";
 
 type Status = "loading" | "authenticated" | "anonymous";
 

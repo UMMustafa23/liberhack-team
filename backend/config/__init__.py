@@ -1,1 +1,1 @@
-"""Конфигурация на Django проекта GrowthBuddy AI."""
+"""Конфигурация на Django проекта Growlytics."""

@@ -1,5 +1,5 @@
 """
-Настройки на Django за GrowthBuddy AI.
+Настройки на Django за Growlytics.
 
 Всички тайни и стойности, зависещи от средата, се четат от променливи на
 средата (файл .env в корена на репото, вж. .env.example). В Docker те се
@@ -224,7 +224,7 @@ CORS_EXPOSE_HEADERS = ["Retry-After"]
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        "LOCATION": "growthbuddy",
+        "LOCATION": "growlytics",
     }
 }
 
@@ -243,7 +243,7 @@ EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", default=True)
 EMAIL_TIMEOUT = 10
-DEFAULT_FROM_EMAIL = env_str("DEFAULT_FROM_EMAIL", "GrowthBuddy AI <no-reply@localhost>")
+DEFAULT_FROM_EMAIL = env_str("DEFAULT_FROM_EMAIL", "Growlytics <no-reply@localhost>")
 
 # Линкът за нова парола важи 1 час (по подразбиране в Django е 3 дни).
 PASSWORD_RESET_TIMEOUT = env_int("PASSWORD_RESET_TIMEOUT", 60 * 60)

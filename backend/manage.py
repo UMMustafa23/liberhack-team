@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Команден ред на Django за GrowthBuddy AI."""
+"""Команден ред на Django за Growlytics."""
 import os
 import sys
 

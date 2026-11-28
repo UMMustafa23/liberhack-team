@@ -1,4 +1,4 @@
-<h1 align="center">GrowthBuddy AI</h1>
+<h1 align="center">Growlytics</h1>
 
 <p align="center">
   <b>AI платформа за развитие на малкия бизнес</b><br/>
@@ -80,8 +80,8 @@ cp .env.example .env
 ```env
 DJANGO_SECRET_KEY=your-secret-key-here
 DJANGO_DEBUG=True
-POSTGRES_DB=growthbuddy
-POSTGRES_USER=growthbuddy
+POSTGRES_DB=growlytics
+POSTGRES_USER=growlytics
 POSTGRES_PASSWORD=your-db-password
 POSTGRES_HOST=db                 # localhost, ако backend се пуска без Docker
 LLM_PROVIDER=deepseek            # fake — без мрежа, за разработка
@@ -163,5 +163,5 @@ npm run typecheck && npm run lint && npm run build
 ---
 
 <p align="center">
-  <b>GrowthBuddy AI</b> &copy; 2026
+  <b>Growlytics</b> &copy; 2026
 </p>

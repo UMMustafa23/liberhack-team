@@ -13,7 +13,7 @@ export function AuthCard({ title, children }: { title: string; children: ReactNo
   return (
     <main className="flex min-h-screen items-center justify-center px-4 py-12">
       <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <p className="mb-1 text-sm font-semibold text-emerald-700">GrowthBuddy AI</p>
+        <p className="mb-1 text-sm font-semibold text-emerald-700">Growlytics</p>
         <h1 className="mb-6 text-2xl font-bold text-slate-900">{title}</h1>
         {children}
       </div>

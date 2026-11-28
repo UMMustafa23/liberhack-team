@@ -54,4 +54,35 @@ docs/
 
 ## Стартиране
 
-Ще бъде добавено заедно с Docker Compose и Django проекта. Променливи на средата: копирай `.env.example` в `.env` и попълни своите стойности.
+Изисквания: Docker и Docker Compose v2.
+
+```bash
+cp .env.example .env        # попълни своите стойности
+docker compose up --build
+```
+
+Услуги:
+
+| Услуга     | Адрес                 | Описание                                       |
+|------------|-----------------------|------------------------------------------------|
+| `frontend` | http://localhost:3000 | Next.js (dev сървър)                           |
+| `backend`  | http://localhost:8000 | Django + DRF, миграциите се пускат автоматично |
+| `db`       | localhost:5432        | PostgreSQL 16 (достъпен само от localhost)     |
+| `redis`    | localhost:6379        | Изключен по подразбиране                       |
+
+Redis (за Celery) се включва с профил:
+
+```bash
+docker compose --profile redis up --build
+```
+
+Полезни команди:
+
+```bash
+docker compose exec backend python manage.py createsuperuser
+docker compose logs -f backend
+docker compose down          # спира контейнерите
+docker compose down -v       # спира ги и изтрива данните (volumes)
+```
+
+Dockerfile-ите са в `infrastructure/docker/`. Портовете на хоста се сменят в `.env` (`BACKEND_PORT`, `FRONTEND_PORT`, `POSTGRES_HOST_PORT`, `REDIS_HOST_PORT`).

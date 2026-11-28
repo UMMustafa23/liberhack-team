@@ -26,11 +26,14 @@ class SaleSerializer(serializers.ModelSerializer):
             "total_amount",
             "sold_at",
             "source",
+            "import_batch",
             "created_at",
             "updated_at",
         )
-        # source: при ръчно въвеждане винаги "manual"; импортът го задава сам.
-        read_only_fields = ("id", "product_name", "total_amount", "source", "created_at", "updated_at")
+        # source/import_batch: при ръчно въвеждане винаги "manual"/null; импортът ги задава сам.
+        read_only_fields = (
+            "id", "product_name", "total_amount", "source", "import_batch", "created_at", "updated_at",
+        )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

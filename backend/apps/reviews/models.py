@@ -28,6 +28,15 @@ class Review(models.Model):
     source = models.CharField(
         _("source"), max_length=16, choices=DataSource.choices, default=DataSource.MANUAL
     )
+    # Импортът, от който е дошъл записът (null — ръчно въведен или импортът е изтрит).
+    import_batch = models.ForeignKey(
+        "data_import.ImportBatch",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviews",
+        verbose_name=_("import batch"),
+    )
     created_at = models.DateTimeField(_("created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("updated at"), auto_now=True)
 

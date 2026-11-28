@@ -12,4 +12,4 @@ class SaleAdmin(admin.ModelAdmin):
     autocomplete_fields = ("business", "product")
     list_select_related = ("business", "product")
     date_hierarchy = "sold_at"
-    readonly_fields = ("total_amount", "created_at", "updated_at")
+    readonly_fields = ("total_amount", "import_batch", "created_at", "updated_at")

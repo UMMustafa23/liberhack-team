@@ -29,7 +29,8 @@ class ProductAPITests(CommonResourceAPITests, BusinessAPITestCase):
         self.assertTrue(body["is_active"])
         self.assertEqual(
             set(body),
-            {"id", "name", "description", "category", "selling_price", "unit_cost", "is_active", "created_at", "updated_at"},
+            {"id", "name", "description", "category", "selling_price", "unit_cost", "is_active",
+             "source", "import_batch", "created_at", "updated_at"},
         )
 
     def test_duplicate_name_case_insensitive_is_400(self):

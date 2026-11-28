@@ -30,6 +30,9 @@ class ImportBatchAdmin(admin.ModelAdmin):
         "imported_records",
         "rejected_records",
         "error_message",
+        "validation_report",
+        "validated_at",
+        "completed_at",
         "created_at",
         "updated_at",
     )

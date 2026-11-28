@@ -41,7 +41,7 @@ class UploadDetectsMappingTests(MappingAPITestCase):
         self.assertEqual(
             batch.column_mapping,
             {"product": "Артикул", "quantity": "Бр.", "sold_at": "Дата",
-             "unit_price": "Ед. цена", "total_amount": None},
+             "unit_price": "Ед. цена", "total_amount": None, "currency": None},
         )
 
     def test_upload_response_contains_mapping(self):
@@ -51,7 +51,8 @@ class UploadDetectsMappingTests(MappingAPITestCase):
         )).json()
         self.assertEqual(
             body["column_mapping"],
-            {"expense_date": "Дата", "amount": "Сума", "category": "Категория", "description": None},
+            {"expense_date": "Дата", "amount": "Сума", "category": "Категория", "description": None,
+             "currency": None},
         )
 
 
@@ -70,7 +71,8 @@ class GetMappingTests(MappingAPITestCase):
         self.assertEqual(
             [(f["name"], f["type"], f["required"]) for f in body["fields"]],
             [("product", "text", True), ("quantity", "decimal", True), ("sold_at", "datetime", True),
-             ("unit_price", "decimal", False), ("total_amount", "decimal", False)],
+             ("unit_price", "decimal", False), ("total_amount", "decimal", False),
+             ("currency", "text", False)],
         )
         self.assertEqual(body["fields"][0]["label"], "Product")
 
@@ -110,7 +112,7 @@ class PutMappingTests(MappingAPITestCase):
         self.assertEqual(
             batch.column_mapping,
             {"product": "Артикул", "quantity": "Бр.", "sold_at": "Дата",
-             "unit_price": None, "total_amount": None},
+             "unit_price": None, "total_amount": None, "currency": None},
         )
 
     def test_user_can_change_suggestion(self):
@@ -183,7 +185,7 @@ class PreviewTests(MappingAPITestCase):
         self.assertEqual(
             first["values"],
             {"product": "Хляб", "quantity": "2", "sold_at": "2026-03-01T00:00:00+02:00",
-             "unit_price": "2.50", "total_amount": None},
+             "unit_price": "2.50", "total_amount": None, "currency": None},
         )
         self.assertEqual(first["errors"], {})
         self.assertEqual(second["row"], 3)

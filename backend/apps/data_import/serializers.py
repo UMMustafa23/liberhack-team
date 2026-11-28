@@ -4,6 +4,7 @@ from apps.data_import.models import ImportBatch, ImportDataType
 from services.imports.errors import ImportFileError
 from services.imports.file_checks import inspect_upload
 from services.imports.mapping import clean_mapping, detect_mapping, mapping_errors
+from services.imports.validation import ImportOptions
 
 
 class ImportBatchSerializer(serializers.ModelSerializer):
@@ -25,6 +26,8 @@ class ImportBatchSerializer(serializers.ModelSerializer):
             "rejected_records",
             "error_message",
             "uploaded_by",
+            "validated_at",
+            "completed_at",
             "created_at",
             "updated_at",
         )
@@ -91,3 +94,18 @@ class ColumnMappingSerializer(serializers.Serializer):
         if errors:
             raise serializers.ValidationError(errors)
         return clean_mapping(batch.data_type, value)
+
+
+class ImportOptionsSerializer(serializers.Serializer):
+    """
+    Опции за POST .../validate/ и .../confirm/ (всички по избор).
+    Значенията по подразбиране са най-безопасните: при грешка нищо не се записва.
+    """
+
+    skip_invalid_rows = serializers.BooleanField(default=False)
+    skip_duplicates = serializers.BooleanField(default=True)
+    create_missing_products = serializers.BooleanField(default=False)
+    allow_duplicate_file = serializers.BooleanField(default=False)
+
+    def to_options(self) -> ImportOptions:
+        return ImportOptions(**self.validated_data)

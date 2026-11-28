@@ -3,9 +3,10 @@ API за импорт на файлове: /api/businesses/{business_pk}/imports
 
 Само editor+ (и за четене: файловете съдържат сурови данни на бизнеса).
 Стъпка 8: качване и проверка на файла. Стъпка 9: съпоставяне на колоните
-и preview. Валидация и потвърждаване — стъпка 10.
+и preview. Стъпка 10: валидация на всички редове и потвърждаване (запис).
 """
 from django.conf import settings
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers, status, viewsets
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -20,8 +21,10 @@ from apps.data_import.models import ImportBatch, ImportDataType, ImportStatus
 from apps.data_import.serializers import (
     ColumnMappingSerializer,
     ImportBatchSerializer,
+    ImportOptionsSerializer,
     ImportUploadSerializer,
 )
+from services.imports.commit import ImportBlocked, ImportConflict, confirm_import, mark_failed
 from services.imports.errors import ImportFileError
 from services.imports.fields import get_fields
 from services.imports.mapping import (
@@ -32,6 +35,7 @@ from services.imports.mapping import (
     unmapped_columns,
 )
 from services.imports.preview import DEFAULT_PREVIEW_ROWS, MAX_PREVIEW_ROWS, preview_rows
+from services.imports.validation import validate_batch
 
 # Допуск за полетата и границите на multipart заявката над размера на самия файл.
 MULTIPART_OVERHEAD = 64 * 1024
@@ -158,7 +162,9 @@ class ImportMappingViewSet(BusinessScopedMixin, viewsets.GenericViewSet):
         batch.column_mapping = serializer.validated_data["mapping"]
         # Ново съпоставяне обезсилва предишната валидация (стъпка 10).
         batch.status = ImportStatus.MAPPED
-        batch.save(update_fields=["column_mapping", "status", "updated_at"])
+        batch.validation_report = {}
+        batch.validated_at = None
+        batch.save(update_fields=["column_mapping", "status", "validation_report", "validated_at", "updated_at"])
         return Response(self.mapping_payload(batch, batch.column_mapping))
 
     def preview(self, request, *args, **kwargs):
@@ -209,3 +215,98 @@ class ImportMappingViewSet(BusinessScopedMixin, viewsets.GenericViewSet):
                 {"rows": [_("Enter a whole number from 1 to %(max)s.") % {"max": MAX_PREVIEW_ROWS}]}
             )
         return value
+
+
+FILE_UNAVAILABLE = _("The uploaded file is no longer available. Upload it again.")
+
+
+class ImportProcessViewSet(BusinessScopedMixin, viewsets.GenericViewSet):
+    """
+    POST .../imports/{id}/validate/    — валидира всички редове → статус "validated" и отчет
+    GET  .../imports/{id}/validation/  — последният отчет
+    POST .../imports/{id}/confirm/     — записва данните → статус "completed"
+
+    Тяло (JSON, всичко по избор): skip_invalid_rows, skip_duplicates,
+    create_missing_products, allow_duplicate_file — вж. ImportOptionsSerializer.
+    """
+
+    queryset = ImportBatch.objects.select_related("business")
+    serializer_class = ImportOptionsSerializer
+    parser_classes = [JSONParser]
+    read_role = MembershipRole.EDITOR
+    write_role = MembershipRole.EDITOR
+
+    def get_throttles(self):
+        if self.action in ("validate", "confirm"):
+            self.throttle_scope = "import_process"
+            return [ScopedRateThrottle()]
+        return super().get_throttles()
+
+    def parse_options(self, request):
+        serializer = self.get_serializer(data=request.data or {})
+        serializer.is_valid(raise_exception=True)
+        return serializer.to_options()
+
+    @staticmethod
+    def conflict(message):
+        return Response({"detail": message}, status=status.HTTP_409_CONFLICT)
+
+    def validate(self, request, *args, **kwargs):
+        batch = self.get_object()
+        if batch.status == ImportStatus.UPLOADED:
+            return self.conflict(_("Confirm the column mapping before the validation."))
+        if batch.status not in (ImportStatus.MAPPED, ImportStatus.VALIDATED):
+            return self.conflict(
+                _("An import with status “%(status)s” cannot be validated.")
+                % {"status": batch.get_status_display()}
+            )
+        options = self.parse_options(request)
+        errors = mapping_errors(batch.data_type, batch.columns, batch.column_mapping)
+        if errors:
+            return Response(
+                {"detail": _("The column mapping is not valid."), "mapping": errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            result = validate_batch(batch, options)
+        except ImportFileError as error:
+            return Response({"detail": error.message, "code": error.code}, status=status.HTTP_400_BAD_REQUEST)
+        except OSError:
+            return self.conflict(FILE_UNAVAILABLE)
+
+        report = result.report()
+        batch.status = ImportStatus.VALIDATED
+        batch.validation_report = report
+        batch.validated_at = timezone.now()
+        batch.save(update_fields=["status", "validation_report", "validated_at", "updated_at"])
+        return Response({"id": batch.id, "status": batch.status, **report})
+
+    def validation(self, request, *args, **kwargs):
+        batch = self.get_object()
+        if not batch.validation_report:
+            return self.conflict(_("The import has not been validated yet."))
+        return Response({"id": batch.id, "status": batch.status, **batch.validation_report})
+
+    def confirm(self, request, *args, **kwargs):
+        batch = self.get_object()
+        options = self.parse_options(request)
+        try:
+            result = confirm_import(batch.pk, options)
+        except ImportConflict as error:
+            return self.conflict(error.message)
+        except ImportBlocked as error:
+            return Response(
+                {"detail": _("The import cannot be confirmed with these options."), **error.result.report()},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except ImportFileError as error:
+            mark_failed(batch.pk, error.message)
+            return Response({"detail": error.message, "code": error.code}, status=status.HTTP_400_BAD_REQUEST)
+        except OSError:
+            mark_failed(batch.pk, FILE_UNAVAILABLE)
+            return self.conflict(FILE_UNAVAILABLE)
+
+        data = ImportBatchSerializer(result.batch, context=self.get_serializer_context()).data
+        data["result"] = result.batch.validation_report["result"]
+        return Response(data)

@@ -4,7 +4,7 @@ from django.db.models import Q
 from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
-from apps.businesses.models import Business
+from apps.businesses.models import Business, DataSource
 
 # Парите са Decimal (никога float): до 9 999 999 999.99 във валутата на бизнеса.
 MONEY = {"max_digits": 12, "decimal_places": 2}
@@ -41,6 +41,18 @@ class Product(models.Model):
     )
     # Неактивен продукт не се предлага, но историята на продажбите му остава.
     is_active = models.BooleanField(_("active"), default=True)
+    source = models.CharField(
+        _("source"), max_length=16, choices=DataSource.choices, default=DataSource.MANUAL
+    )
+    # Импортът, от който е дошъл записът (null — ръчно въведен или импортът е изтрит).
+    import_batch = models.ForeignKey(
+        "data_import.ImportBatch",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="products",
+        verbose_name=_("import batch"),
+    )
     created_at = models.DateTimeField(_("created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("updated at"), auto_now=True)
 
@@ -64,6 +76,7 @@ class Product(models.Model):
                 condition=Q(unit_cost__isnull=True) | Q(unit_cost__gte=0),
                 name="products_product_unit_cost_non_negative",
             ),
+            models.CheckConstraint(condition=Q(source__in=DataSource.values), name="products_product_source_valid"),
         ]
         indexes = [
             models.Index(fields=["business", "is_active"], name="products_business_active_idx"),

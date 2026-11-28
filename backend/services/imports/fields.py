@@ -40,6 +40,13 @@ DESCRIPTION_SYNONYMS = (
 )
 CATEGORY_SYNONYMS = ("category", "type", "group", "категория", "вид", "тип", "група")
 
+# Валута на сумите в реда (по избор). Без колона се приема валутата на бизнеса
+# или тази, която е изписана в самата клетка ("12,50 лв.") — вж. currency.py.
+CURRENCY_FIELD = TargetField(
+    "currency", _("Currency"), FieldType.TEXT, max_length=16,
+    synonyms=("currency", "currency code", "curr", "ccy", "валута", "вал"),
+)
+
 
 SALES_FIELDS = (
     TargetField(
@@ -79,6 +86,7 @@ SALES_FIELDS = (
             "сума", "общо", "обща сума", "стойност", "оборот", "приход", "обща цена",
         ),
     ),
+    CURRENCY_FIELD,
 )
 
 EXPENSES_FIELDS = (
@@ -104,6 +112,7 @@ EXPENSES_FIELDS = (
         "description", _("Description"), FieldType.TEXT, max_length=255,
         synonyms=(*DESCRIPTION_SYNONYMS, "purpose", "supplier", "доставчик", "основание"),
     ),
+    CURRENCY_FIELD,
 )
 
 REVIEWS_FIELDS = (
@@ -157,6 +166,7 @@ PRODUCTS_FIELDS = (
         synonyms=("active", "is active", "enabled", "status", "available", "активен", "активно",
                   "статус", "наличен", "наличност"),
     ),
+    CURRENCY_FIELD,
 )
 
 FIELDS_BY_DATA_TYPE: dict[str, tuple[TargetField, ...]] = {

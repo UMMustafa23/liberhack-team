@@ -277,6 +277,8 @@ REST_FRAMEWORK = {
         "password_change": os.environ.get("THROTTLE_RATE_PASSWORD_CHANGE", "5/hour"),
         # Качване на файлове за импорт (по потребител).
         "import_upload": os.environ.get("THROTTLE_RATE_IMPORT_UPLOAD", "30/hour"),
+        # Валидация и потвърждаване на импорт (четат целия файл).
+        "import_process": os.environ.get("THROTTLE_RATE_IMPORT_PROCESS", "60/hour"),
     },
     # Брой доверени reverse proxy-та пред Django. 0 = IP от REMOTE_ADDR,
     # без да се вярва на X-Forwarded-For (иначе лимитът се заобикаля лесно).
@@ -305,6 +307,10 @@ IMPORT_MAX_COLUMNS = env_positive_int("IMPORT_MAX_COLUMNS", 100)
 IMPORT_XLSX_MAX_UNCOMPRESSED_SIZE = env_positive_int("IMPORT_XLSX_MAX_UNCOMPRESSED_MB", 100) * MB
 IMPORT_XLSX_MAX_COMPRESSION_RATIO = env_positive_int("IMPORT_XLSX_MAX_COMPRESSION_RATIO", 100)
 IMPORT_XLSX_MAX_ENTRIES = 1000
+# Валидация (стъпка 10): колко реда със забележки се пазят в отчета и от колко
+# поредни дни без продажби файлът получава предупреждение за пропуснат период.
+IMPORT_REPORT_MAX_ROWS = env_positive_int("IMPORT_REPORT_MAX_ROWS", 1000)
+IMPORT_SALES_GAP_MIN_DAYS = env_positive_int("IMPORT_SALES_GAP_MIN_DAYS", 2)
 # Частно хранилище за качените файлове: извън MEDIA_ROOT, без URL, не се сервира от web сървъра.
 IMPORT_STORAGE_ROOT = Path(os.environ.get("IMPORT_STORAGE_ROOT") or BASE_DIR / "private_media")
 # Права на файловете и папките на диска (само собственик + група).

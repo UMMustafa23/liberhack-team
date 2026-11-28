@@ -33,7 +33,10 @@ class ImportAPITestCase(BusinessAPITestCase):
         self.enterContext(override_settings(IMPORT_STORAGE_ROOT=self.storage_dir))
         cache.clear()
         self.enterContext(
-            mock.patch.object(ScopedRateThrottle, "THROTTLE_RATES", {"import_upload": "1000/hour"})
+            mock.patch.object(
+                ScopedRateThrottle, "THROTTLE_RATES",
+                {"import_upload": "1000/hour", "import_process": "1000/hour"},
+            )
         )
 
     def post_file(self, file=None, data_type="sales", business=None, **extra):

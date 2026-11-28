@@ -109,6 +109,11 @@ class ImportBatch(models.Model):
     imported_records = models.PositiveIntegerField(_("imported records"), default=0)
     rejected_records = models.PositiveIntegerField(_("rejected records"), default=0)
     error_message = models.TextField(_("error message"), blank=True)
+    # Отчет от последната валидация (стъпка 10, вж. services/imports/validation.py).
+    # Изчиства се при ново съпоставяне на колоните.
+    validation_report = models.JSONField(_("validation report"), default=dict, blank=True)
+    validated_at = models.DateTimeField(_("validated at"), null=True, blank=True)
+    completed_at = models.DateTimeField(_("completed at"), null=True, blank=True)
     created_at = models.DateTimeField(_("created at"), auto_now_add=True)
     updated_at = models.DateTimeField(_("updated at"), auto_now=True)
 

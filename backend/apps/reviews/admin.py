@@ -11,4 +11,4 @@ class ReviewAdmin(admin.ModelAdmin):
     autocomplete_fields = ("business",)
     list_select_related = ("business",)
     date_hierarchy = "review_date"
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = ("import_batch", "created_at", "updated_at")

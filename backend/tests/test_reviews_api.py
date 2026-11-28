@@ -23,7 +23,7 @@ class ReviewAPITests(CommonResourceAPITests, BusinessAPITestCase):
         self.assertEqual(response.status_code, 201, response.content)
         body = response.json()
         self.assertEqual(body["rating"], 3)
-        self.assertEqual(set(body), {"id", "rating", "review_text", "review_date", "source", "created_at", "updated_at"})
+        self.assertEqual(set(body), {"id", "rating", "review_text", "review_date", "source", "import_batch", "created_at", "updated_at"})
 
     def test_rating_only_review_is_allowed(self):
         self.login(self.editor)

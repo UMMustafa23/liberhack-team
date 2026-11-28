@@ -79,7 +79,7 @@ class DetectMappingTests(SimpleTestCase):
         self.assertEqual(
             mapping,
             {"product": "Продукт", "quantity": "Количество", "sold_at": "Дата",
-             "unit_price": "Цена", "total_amount": None},
+             "unit_price": "Цена", "total_amount": None, "currency": None},
         )
 
     def test_sales_english(self):
@@ -87,7 +87,7 @@ class DetectMappingTests(SimpleTestCase):
         self.assertEqual(
             mapping,
             {"product": "Item", "quantity": "Qty", "sold_at": "Date",
-             "unit_price": "Price (EUR)", "total_amount": "Total"},
+             "unit_price": "Price (EUR)", "total_amount": "Total", "currency": None},
         )
 
     def test_sales_bulgarian_variants(self):
@@ -141,7 +141,8 @@ class DetectMappingTests(SimpleTestCase):
         mapping = detect_mapping("expenses", ["Дата", "Сума", "Категория", "Описание"])
         self.assertEqual(
             mapping,
-            {"expense_date": "Дата", "amount": "Сума", "category": "Категория", "description": "Описание"},
+            {"expense_date": "Дата", "amount": "Сума", "category": "Категория", "description": "Описание",
+             "currency": None},
         )
 
     def test_reviews(self):
@@ -209,7 +210,7 @@ class MappingValidationTests(SimpleTestCase):
         self.assertEqual(
             clean_mapping("sales", self.valid(unit_price="")),
             {"product": "Продукт", "quantity": "Брой", "sold_at": "Дата",
-             "unit_price": None, "total_amount": None},
+             "unit_price": None, "total_amount": None, "currency": None},
         )
 
     def test_helpers(self):
@@ -348,7 +349,7 @@ class CoerceValueTests(SimpleTestCase):
 
 class PreviewRowsTests(SimpleTestCase):
     mapping = {"product": "Продукт", "quantity": "Брой", "sold_at": "Дата",
-               "unit_price": "Цена", "total_amount": None}
+               "unit_price": "Цена", "total_amount": None, "currency": None}
     columns = ["Дата", "Продукт", "Брой", "Цена"]
 
     def test_csv(self):
@@ -366,7 +367,7 @@ class PreviewRowsTests(SimpleTestCase):
         self.assertEqual(
             first["values"],
             {"product": "Хляб", "quantity": "2", "sold_at": "2026-03-01T00:00:00+02:00",
-             "unit_price": "2.50", "total_amount": None},
+             "unit_price": "2.50", "total_amount": None, "currency": None},
         )
         self.assertEqual(first["errors"], {})
 
@@ -396,5 +397,5 @@ class PreviewRowsTests(SimpleTestCase):
         self.assertEqual(
             rows[0].values,
             {"product": "Хляб", "quantity": "2", "sold_at": "2026-03-01T09:15:00+02:00",
-             "unit_price": "2.5", "total_amount": None},
+             "unit_price": "2.5", "total_amount": None, "currency": None},
         )

@@ -15,10 +15,13 @@ class ProductSerializer(serializers.ModelSerializer):
             "selling_price",
             "unit_cost",
             "is_active",
+            "source",
+            "import_batch",
             "created_at",
             "updated_at",
         )
-        read_only_fields = ("id", "created_at", "updated_at")
+        # source/import_batch: при ръчно въвеждане винаги "manual"/null; импортът ги задава сам.
+        read_only_fields = ("id", "source", "import_batch", "created_at", "updated_at")
 
     def validate_name(self, value):
         value = value.strip()

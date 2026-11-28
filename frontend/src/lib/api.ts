@@ -45,6 +45,8 @@ export class ApiError extends Error {
 function toMessages(value: unknown): string[] {
   if (typeof value === "string") return [value];
   if (Array.isArray(value)) return value.flatMap(toMessages);
+  // Вложени грешки (напр. {"mapping": {"name": [...]}}) — само текстовете.
+  if (value !== null && typeof value === "object") return Object.values(value).flatMap(toMessages);
   return [];
 }
 
@@ -105,10 +107,27 @@ function isCsrfFailure(error: ApiError): boolean {
   return error.status === 403 && (error.detail ?? "").startsWith("CSRF Failed");
 }
 
+export type QueryValue = string | number | boolean | null | undefined;
+export type Query = Record<string, QueryValue>;
+
 interface RequestOptions {
   method?: string;
+  /** JSON тяло или FormData (качване на файл). */
   body?: unknown;
+  /** Query параметри; празните (null, undefined, "") се пропускат. */
+  query?: Query;
   signal?: AbortSignal;
+}
+
+function withQuery(path: string, query?: Query): string {
+  if (!query) return path;
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === null || value === undefined || value === "") continue;
+    params.set(key, String(value));
+  }
+  const search = params.toString();
+  return search ? `${path}${path.includes("?") ? "&" : "?"}${search}` : path;
 }
 
 async function send<T>(path: string, options: RequestOptions, retryOnCsrf: boolean): Promise<T> {
@@ -117,15 +136,22 @@ async function send<T>(path: string, options: RequestOptions, retryOnCsrf: boole
     Accept: "application/json",
     "Accept-Language": "bg",
   };
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const isForm = options.body instanceof FormData;
+  // При FormData браузърът сам задава multipart/form-data с boundary.
+  if (options.body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   if (UNSAFE_METHODS.has(method)) headers["X-CSRFToken"] = await getCsrfToken();
 
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, {
+    response = await fetch(`${API_URL}${withQuery(path, options.query)}`, {
       method,
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body:
+        options.body === undefined
+          ? undefined
+          : isForm
+            ? (options.body as FormData)
+            : JSON.stringify(options.body),
       credentials: "include",
       cache: "no-store",
       signal: options.signal,

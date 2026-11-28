@@ -1,13 +1,42 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useAuth } from "@/lib/auth";
 import { t } from "@/lib/messages";
 
 const NEW_BUSINESS = "new";
+
+// Страниците Analytics, AI и Recommendations се добавят тук със следващата стъпка.
+const NAV_ITEMS = [
+  { href: "/dashboard", label: t.nav.dashboard },
+  { href: "/data", label: t.nav.data },
+] as const;
+
+function MainNav() {
+  const pathname = usePathname();
+  return (
+    <nav aria-label={t.app.mainNav} className="flex items-center gap-1 text-sm">
+      {NAV_ITEMS.map((item) => {
+        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={`rounded-lg px-3 py-1.5 font-medium transition ${
+              active ? "bg-emerald-50 text-emerald-800" : "text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
 
 export function AppHeader() {
   const { user, businesses, currentBusiness, selectBusiness, logout } = useAuth();
@@ -35,6 +64,8 @@ export function AppHeader() {
         <Link href="/dashboard" className="font-bold text-emerald-700">
           {t.appName}
         </Link>
+
+        <MainNav />
 
         <label className="flex items-center gap-2 text-sm text-slate-600">
           <span className="sr-only sm:not-sr-only">{t.app.business}:</span>

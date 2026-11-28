@@ -10,8 +10,12 @@ from apps.businesses.models import Business
 from services.analytics.health import (
     build_config,
     count_working_days,
+    expense_control,
+    factors,
     health_score,
     linear_score,
+    profitability,
+    sales_trend,
     status_for,
 )
 from services.analytics.periods import Period
@@ -80,6 +84,72 @@ class ConfigTests(SimpleTestCase):
         raw = {"category_overrides": {"bakery": {"profitability": {"good": 15}}}}
         self.assertEqual(build_config(raw, "bakery")["components"]["profitability"]["good"], Decimal("15"))
         self.assertEqual(build_config(raw, "cafe")["components"]["profitability"]["good"], Decimal("20"))
+
+
+def metrics(revenue, expenses, net_margin_pct=None):
+    """Минималният речник от period_metrics, нужен на компонентите."""
+    revenue = None if revenue is None else Decimal(revenue)
+    expenses = None if expenses is None else Decimal(expenses)
+    net_profit = revenue - expenses if revenue is not None and expenses is not None else None
+    margin = None if net_margin_pct is None else Decimal(net_margin_pct)
+    return {"revenue": revenue, "expenses_total": expenses, "net_profit": net_profit, "net_margin_pct": margin}
+
+
+class ComponentTests(SimpleTestCase):
+    def test_components_and_exclusions(self):
+        config = build_config({})["components"]
+
+        def score(name, value):
+            return linear_score(value, config[name]["bad"], config[name]["good"])
+
+        # Загуба: −30 % марж дава 0 точки, не отрицателни.
+        value, reason, _ = profitability(metrics("100.00", "130.00", "-30.0"))
+        self.assertEqual((value, reason), (Decimal("-30.0"), None))
+        self.assertEqual(score("profitability", value), Decimal("0"))
+        self.assertEqual(profitability(metrics("0.00", "10.00"))[1], "zero_revenue")
+
+        # Разходите растат по-бавно от приходите → −10 п.п. → 100 точки (ограничено).
+        value, reason, details = expense_control(metrics("110.00", "50.00"), metrics("100.00", "50.00"))
+        self.assertEqual((value, reason), (Decimal("-10.0"), None))
+        self.assertEqual(details, {"expenses_change_pct": Decimal("0.0"), "revenue_change_pct": Decimal("10.0")})
+        self.assertEqual(score("expenses", value), Decimal("100"))
+        # Разходи +30 %, приходи −10 % → 40 п.п. → 0 точки.
+        value, _, _ = expense_control(metrics("90.00", "65.00"), metrics("100.00", "50.00"))
+        self.assertEqual(value, Decimal("40.0"))
+        self.assertEqual(score("expenses", value), Decimal("0"))
+
+        # Нулеви приходи в предходния период (безплатни продажби): няма база за сравнение.
+        self.assertEqual(
+            expense_control(metrics("50.00", "20.00"), metrics("0.00", "20.00"))[1], "no_previous_period_data"
+        )
+        self.assertEqual(sales_trend(metrics("50.00", None), metrics("0.00", None))[1], "no_previous_period_sales")
+
+    def test_factors_order_and_boundaries(self):
+        def item(name, score, weight, available=True):
+            return {
+                "component": name,
+                "metric": name,
+                "value": None,
+                "score": Decimal(score),
+                "effective_weight_pct": Decimal(weight),
+                "available": available,
+            }
+
+        result = factors(
+            [
+                item("a", "90", "20"),  # +8.0
+                item("b", "10", "40"),  # −16.0
+                item("c", "55", "40"),  # неутрален
+                item("d", "100", "0"),  # тегло 0 — не влияе
+                item("e", "40", "10"),  # 40 е неутрално (граница)
+                item("f", "70", "10"),  # 70 вече е положително: +2.0
+                item("g", "0", "30", available=False),
+            ]
+        )
+        self.assertEqual(
+            [(f["code"], f["impact"]) for f in result],
+            [("b_negative", Decimal("-16.0")), ("a_positive", Decimal("8.0")), ("f_positive", Decimal("2.0"))],
+        )
 
 
 class HealthScoreTests(TestCase):

@@ -8,6 +8,7 @@
 **/venv
 **/.pytest_cache
 **/node_modules
+**/private_media
 **/.next
 frontend/out
 docs

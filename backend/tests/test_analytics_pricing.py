@@ -5,6 +5,7 @@ from django.test import SimpleTestCase
 
 from services.analytics.pricing import (
     PricingStatus,
+    _impact,
     pricing_status,
     target_price,
     target_pricing,
@@ -84,3 +85,42 @@ class UnitEconomicsTests(SimpleTestCase):
         for price, cost, target, expected in cases:
             with self.subTest(price=price, cost=cost):
                 self.assertEqual(pricing_status(price, cost, target), expected)
+
+
+class SimulationImpactTests(SimpleTestCase):
+    """Влияние за периода при същия обем продажби (_impact), без БД."""
+
+    def test_break_even_is_rounded_up(self):
+        # Сега: 3 × (10 − 6.99) = 9.03; при 9.00 печалбата на бройка е 2.01.
+        impact = _impact(D("3"), D("10.00"), D("9.00"), D("6.99"))
+        self.assertEqual(impact["gross_profit_current"], D("9.03"))
+        self.assertEqual(impact["gross_profit_simulated"], D("6.03"))
+        self.assertEqual(impact["revenue_change"], D("-3.00"))
+        # 9.03 / 2.01 = 4.4925… → 4.493 (нагоре, иначе печалбата не се достига).
+        self.assertEqual(impact["break_even_units"], D("4.493"))
+        self.assertEqual(impact["break_even_volume_change_pct"], D("49.8"))
+
+    def test_loss_and_non_positive_new_profit(self):
+        # Губеща текуща цена: процентът е спрямо |−2|, точка на равновесие няма.
+        loss = _impact(D("2"), D("5.00"), D("7.00"), D("6.00"))
+        self.assertEqual(loss["gross_profit_current"], D("-2.00"))
+        self.assertEqual(loss["gross_profit_change"], D("4.00"))
+        self.assertEqual(loss["gross_profit_change_pct"], D("200.0"))
+        self.assertIsNone(loss["break_even_units"])
+        self.assertIsNone(loss["break_even_volume_change_pct"])
+
+        # Нова цена = себестойност: печалба 0, никакъв обем не стига.
+        at_cost = _impact(D("2"), D("10.00"), D("6.00"), D("6.00"))
+        self.assertEqual(at_cost["gross_profit_simulated"], D("0.00"))
+        self.assertEqual(at_cost["gross_profit_change_pct"], D("-100.0"))
+        self.assertIsNone(at_cost["break_even_units"])
+
+    def test_without_cost_or_sales(self):
+        no_cost = _impact(D("4"), D("2.00"), D("2.50"), None)
+        self.assertEqual(no_cost["revenue_current"], D("8.00"))
+        self.assertEqual(no_cost["revenue_simulated"], D("10.00"))
+        for key in ("gross_profit_current", "gross_profit_simulated", "gross_profit_change",
+                    "gross_profit_change_pct", "break_even_units"):
+            with self.subTest(key=key):
+                self.assertIsNone(no_cost[key])
+        self.assertIsNone(_impact(None, D("2.00"), D("2.50"), D("1.00")))

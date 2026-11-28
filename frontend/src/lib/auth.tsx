@@ -32,6 +32,10 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   /** Добавя нов бизнес в списъка и го прави избран. */
   addBusiness: (business: Business) => void;
+  /** Заменя бизнеса в списъка след редакция (my_role остава от сървъра). */
+  updateBusiness: (business: Business) => void;
+  /** Махна бизнеса от списъка (напр. след напускане) и избира друг. */
+  removeBusiness: (id: number) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -133,6 +137,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setBusinessId(business.id);
   }, []);
 
+  const updateBusiness = useCallback((business: Business) => {
+    setBusinesses((list) =>
+      list.map((b) => (b.id === business.id ? { ...b, ...business, my_role: business.my_role ?? b.my_role } : b)),
+    );
+  }, []);
+
+  const removeBusiness = useCallback(
+    (id: number) => {
+      const rest = businesses.filter((b) => b.id !== id);
+      const next = businessId === id ? (rest[0]?.id ?? null) : businessId;
+      setBusinesses(rest);
+      storeBusinessId(next);
+      setBusinessId(next);
+    },
+    [businesses, businessId],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -144,8 +165,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       logout,
       addBusiness,
+      updateBusiness,
+      removeBusiness,
     }),
-    [status, user, businesses, businessId, selectBusiness, login, register, logout, addBusiness],
+    [
+      status,
+      user,
+      businesses,
+      businessId,
+      selectBusiness,
+      login,
+      register,
+      logout,
+      addBusiness,
+      updateBusiness,
+      removeBusiness,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

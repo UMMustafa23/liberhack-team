@@ -1,4 +1,6 @@
 /** По-малките блокове на таблото: топ продукти, препоръки, предупреждения за данните. */
+import Link from "next/link";
+
 import { Badge, Card, EmptyState, Warning } from "@/components/ui";
 import type { TopProducts } from "@/lib/endpoints/analytics";
 import type { Recommendation } from "@/lib/endpoints/recommendations";
@@ -43,7 +45,14 @@ const PRIORITY_TONE = { high: "red", medium: "amber", low: "neutral" } as const;
 
 export function RecommendationsPreview({ items }: { items: Recommendation[] }) {
   return (
-    <Card title={t.dashboard.recommendationsTitle}>
+    <Card
+      title={t.dashboard.recommendationsTitle}
+      actions={
+        <Link href="/recommendations" className="text-sm font-medium text-emerald-700 hover:underline">
+          {t.recommendations.viewAll}
+        </Link>
+      }
+    >
       {items.length === 0 ? (
         <p className="text-sm text-slate-500">{t.dashboard.noRecommendations}</p>
       ) : (

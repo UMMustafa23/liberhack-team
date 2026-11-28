@@ -244,7 +244,7 @@ Dockerfile-ите са в `infrastructure/docker/`. Портовете на хо
 | Endpoint                                  | Роля     | Описание |
 |-------------------------------------------|----------|----------|
 | `POST .../recommendations/generate/`      | editor+  | `{"date_from"?, "date_to"?}` — нова генерация. Без дати — последните 30 дни, най-много 365 дни |
-| `GET .../recommendations/`                | viewer+  | Филтри `status`, `priority`, `category`; първо `high`, после най-новите |
+| `GET .../recommendations/`                | viewer+  | Филтри `status` (един или няколко през запетая, напр. `new,accepted`), `priority`, `category`; първо `high`, после най-новите |
 | `GET .../recommendations/{id}/`           | viewer+  | Една препоръка |
 | `PATCH .../recommendations/{id}/`         | editor+  | `{"status"?, "status_comment"?}` — смяна на статуса и/или коментар (до 1000 символа) |
 

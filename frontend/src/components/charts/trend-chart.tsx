@@ -29,13 +29,13 @@ export const CHART_COLORS = {
   netProfit: "#2563eb",
 } as const;
 
-function tickLabel(start: string, granularity: Granularity): string {
+export function tickLabel(start: string, granularity: Granularity): string {
   const [year, month, day] = start.split("-");
   if (granularity === "month") return `${month}.${year}`;
   return `${day}.${month}`;
 }
 
-function periodLabel(point: SalesPoint, granularity: Granularity): string {
+export function periodLabel(point: SalesPoint, granularity: Granularity): string {
   if (granularity === "day" || point.start === point.end) return formatDate(point.start);
   return `${formatDate(point.start)} – ${formatDate(point.end)}`;
 }

@@ -1,5 +1,6 @@
 /** Показатели и Business Health Score (само четене, роля viewer и нагоре). */
 import { request } from "@/lib/api";
+import { daysBetween } from "@/lib/format";
 import type { Currency } from "@/lib/types";
 import { businessPath, type Decimal, type IsoDate, type Period } from "./common";
 import type { ExpenseCategory } from "./data";
@@ -64,6 +65,21 @@ export interface Overview {
 
 export type Granularity = "day" | "week" | "month";
 
+/** Най-дълъг период за всяка стъпка (MAX_DAYS_FOR_GRANULARITY в backend). */
+export const MAX_DAYS_FOR_GRANULARITY: Record<Granularity, number> = {
+  day: 366,
+  week: 5 * 366,
+  month: 3660,
+};
+
+/** Дни до месец, седмици до половин година, иначе месеци (в границите на API). */
+export function granularityFor(period: PeriodQuery): Granularity {
+  const days = daysBetween(period.date_from, period.date_to);
+  if (days <= 31) return "day";
+  if (days <= 186) return "week";
+  return "month";
+}
+
 export interface SalesPoint {
   start: IsoDate;
   end: IsoDate;
@@ -95,6 +111,8 @@ export interface TopProduct {
   gross_profit: Decimal | null;
   gross_margin_pct: Decimal | null;
 }
+
+export type ProductsOrder = "revenue" | "units" | "gross_profit";
 
 export interface TopProducts {
   currency: Currency;
@@ -164,9 +182,15 @@ export const analyticsApi = {
       query: { ...period, granularity },
       signal,
     }),
-  topProducts: (businessId: number, period: PeriodQuery, limit: number, signal?: AbortSignal) =>
+  topProducts: (
+    businessId: number,
+    period: PeriodQuery,
+    limit: number,
+    signal?: AbortSignal,
+    orderBy: ProductsOrder = "revenue",
+  ) =>
     request<TopProducts>(analytics(businessId, "products/"), {
-      query: { ...period, limit },
+      query: { ...period, limit, order_by: orderBy },
       signal,
     }),
   healthScore: (businessId: number, period: PeriodQuery, signal?: AbortSignal) =>

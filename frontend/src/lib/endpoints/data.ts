@@ -94,7 +94,11 @@ function resource<T, Input>(name: string): ResourceApi<T, Input> {
 export const productsApi = resource<Product, ProductInput>("products");
 export const salesApi = resource<Sale, SaleInput>("sales");
 export const expensesApi = resource<Expense, ExpenseInput>("expenses");
-export const reviewsApi = resource<Review, ReviewInput>("reviews");
+export const reviewsApi = {
+  ...resource<Review, ReviewInput>("reviews"),
+  get: (businessId: number, id: number, signal?: AbortSignal) =>
+    request<Review>(businessPath(businessId, `reviews/${id}/`), { signal }),
+};
 
 /** Най-голямата страница, която API позволява (за падащи списъци). */
 export const MAX_PAGE_SIZE = 200;

@@ -23,10 +23,14 @@ export class ApiError extends Error {
   readonly detail: string | null;
   /** Грешки по полета от валидацията на сериализатора. */
   readonly fieldErrors: FieldErrors;
-  /** Машинен код, ако backend го връща (напр. no_business_data). */
+  /** Машинен код, ако backend го връща (`code` или `error_code`, напр. no_business_data). */
   readonly code: string | null;
+  /** Секунди от хедъра Retry-After (при 429). */
+  readonly retryAfter: number | null;
+  /** Цялото тяло на отговора (за допълнителни полета, напр. reviews_with_text). */
+  readonly body: unknown;
 
-  constructor(status: number, body: unknown) {
+  constructor(status: number, body: unknown, retryAfter: number | null = null) {
     const parsed = parseErrorBody(body);
     super(parsed.detail ?? `HTTP ${status}`);
     this.name = "ApiError";
@@ -34,6 +38,8 @@ export class ApiError extends Error {
     this.detail = parsed.detail;
     this.fieldErrors = parsed.fieldErrors;
     this.code = parsed.code;
+    this.retryAfter = retryAfter;
+    this.body = body;
   }
 
   /** Няма връзка със сървъра (status 0). */
@@ -49,6 +55,8 @@ function toMessages(value: unknown): string[] {
   if (value !== null && typeof value === "object") return Object.values(value).flatMap(toMessages);
   return [];
 }
+
+const NON_FIELD_KEYS = new Set(["analysis_id", "reviews_with_text", "status"]);
 
 function parseErrorBody(body: unknown): {
   detail: string | null;
@@ -66,8 +74,10 @@ function parseErrorBody(body: unknown): {
   for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
     if (key === "detail") {
       detail = toMessages(value)[0] ?? null;
-    } else if (key === "code" && typeof value === "string") {
+    } else if ((key === "code" || key === "error_code") && typeof value === "string") {
       code = value;
+    } else if (NON_FIELD_KEYS.has(key)) {
+      // Служебни полета на AI грешките (analysis_id, reviews_with_text) не са грешки по полета.
     } else if (key === "non_field_errors") {
       detail = detail ?? toMessages(value)[0] ?? null;
     } else {
@@ -174,7 +184,12 @@ async function send<T>(path: string, options: RequestOptions, retryOnCsrf: boole
   }
 
   if (!response.ok) {
-    const error = new ApiError(response.status, data);
+    const retryAfter = Number.parseInt(response.headers.get("Retry-After") ?? "", 10);
+    const error = new ApiError(
+      response.status,
+      data,
+      Number.isFinite(retryAfter) ? retryAfter : null,
+    );
     // 403 при CSRF означава, че заявката не е изпълнена — безопасно е да се повтори веднъж.
     if (retryOnCsrf && UNSAFE_METHODS.has(method) && isCsrfFailure(error)) {
       resetCsrfToken();
@@ -206,6 +221,11 @@ export const authApi = {
   logout: () => withNewCsrf(request<void>("/auth/logout/", { method: "POST" })),
   requestPasswordReset: (email: string) =>
     request<DetailResponse>("/auth/password/reset/", { method: "POST", body: { email } }),
+  changePassword: (input: {
+    current_password: string;
+    new_password: string;
+    new_password_confirm: string;
+  }) => request<DetailResponse>("/auth/password/change/", { method: "POST", body: input }),
   confirmPasswordReset: (input: {
     uid: string;
     token: string;
@@ -218,4 +238,6 @@ export const businessApi = {
   list: () => request<Business[]>("/businesses/"),
   create: (input: BusinessInput) =>
     request<Business>("/businesses/", { method: "POST", body: input }),
+  update: (id: number, input: Partial<BusinessInput>) =>
+    request<Business>(`/businesses/${id}/`, { method: "PATCH", body: input }),
 };

@@ -9,16 +9,19 @@ import { t } from "@/lib/messages";
 
 const NEW_BUSINESS = "new";
 
-// Страниците Analytics, AI и Recommendations се добавят тук със следващата стъпка.
 const NAV_ITEMS = [
   { href: "/dashboard", label: t.nav.dashboard },
   { href: "/data", label: t.nav.data },
+  { href: "/analytics", label: t.nav.analytics },
+  { href: "/ai", label: t.nav.ai },
+  { href: "/recommendations", label: t.nav.recommendations },
+  { href: "/settings", label: t.nav.settings },
 ] as const;
 
 function MainNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label={t.app.mainNav} className="flex items-center gap-1 text-sm">
+    <nav aria-label={t.app.mainNav} className="flex flex-wrap items-center gap-1 text-sm">
       {NAV_ITEMS.map((item) => {
         const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (

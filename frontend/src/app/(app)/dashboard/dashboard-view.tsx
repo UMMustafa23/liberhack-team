@@ -1,58 +1,23 @@
 "use client";
 
-import type { ReactNode } from "react";
-
 import { CategoryBars } from "@/components/charts/category-bars";
 import { TrendChart } from "@/components/charts/trend-chart";
 import { HealthScoreCard } from "@/components/dashboard/health-score-card";
 import { KpiCard } from "@/components/dashboard/kpi-card";
 import { DataWarnings, RecommendationsPreview, TopProductsCard } from "@/components/dashboard/panels";
 import { PeriodPicker, usePeriod } from "@/components/period-picker";
-import { ButtonLink, Card, EmptyState, LoadError, PageHeader, Spinner } from "@/components/ui";
-import {
-  analyticsApi,
-  type Granularity,
-  type Overview,
-  type PeriodQuery,
-} from "@/lib/endpoints/analytics";
+import { QuerySection } from "@/components/query-section";
+import { ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
+import { analyticsApi, granularityFor, type Overview } from "@/lib/endpoints/analytics";
 import { recommendationsApi } from "@/lib/endpoints/recommendations";
-import { errorMessage } from "@/lib/errors";
-import { daysBetween, formatMoney, formatNumber, formatPercent, toNumber } from "@/lib/format";
+import { formatMoney, formatNumber, formatPercent, toNumber } from "@/lib/format";
 import { t } from "@/lib/messages";
 import { useCurrentBusiness } from "@/lib/permissions";
 import type { Currency } from "@/lib/types";
-import { useQuery, type QueryResult } from "@/lib/use-query";
+import { useQuery } from "@/lib/use-query";
 
 const TOP_PRODUCTS = 5;
 const RECOMMENDATIONS = 3;
-
-/** Дни до месец, седмици до половин година, иначе месеци (в границите на API). */
-function granularityFor(period: PeriodQuery): Granularity {
-  const days = daysBetween(period.date_from, period.date_to);
-  if (days <= 31) return "day";
-  if (days <= 186) return "week";
-  return "month";
-}
-
-function Section<T>({
-  query,
-  children,
-}: {
-  query: QueryResult<T>;
-  children: (data: T) => ReactNode;
-}) {
-  if (query.error !== undefined) {
-    return (
-      <LoadError
-        message={errorMessage(query.error) || t.common.unexpectedError}
-        onRetry={query.reload}
-        retryLabel={t.common.retry}
-      />
-    );
-  }
-  if (!query.data) return <Spinner label={t.common.loading} />;
-  return <div className={query.loading ? "opacity-60 transition" : "transition"}>{children(query.data)}</div>;
-}
 
 function Kpis({ overview, currency }: { overview: Overview; currency: Currency }) {
   const m = overview.metrics;
@@ -156,38 +121,38 @@ export function DashboardView() {
 
       {noDataAtAll && <NoDataYet canEdit={canEdit} />}
 
-      <Section query={overview}>
+      <QuerySection query={overview}>
         {(data) => (
           <div className="space-y-3">
             <Kpis overview={data} currency={currency} />
             {!noDataAtAll && <DataWarnings codes={data.data_completeness.warnings} />}
           </div>
         )}
-      </Section>
+      </QuerySection>
 
       {noDataAtAll ? (
         <div className="grid gap-6 lg:grid-cols-2">
-          <Section query={health}>{(data) => <HealthScoreCard health={data} />}</Section>
-          <Section query={recommendations}>{(data) => <RecommendationsPreview items={data.results} />}</Section>
+          <QuerySection query={health}>{(data) => <HealthScoreCard health={data} />}</QuerySection>
+          <QuerySection query={recommendations}>{(data) => <RecommendationsPreview items={data.results} />}</QuerySection>
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="space-y-6 lg:col-span-2">
             <Card title={t.dashboard.trendTitle}>
-              <Section query={trend}>
+              <QuerySection query={trend}>
                 {(data) => (
                   <TrendChart points={data.points} granularity={data.granularity} currency={currency} />
                 )}
-              </Section>
+              </QuerySection>
             </Card>
             <div className="grid gap-6 md:grid-cols-2">
-              <Section query={products}>{(data) => <TopProductsCard data={data} currency={currency} />}</Section>
-              <Section query={overview}>{(data) => <ExpensesCard overview={data} currency={currency} />}</Section>
+              <QuerySection query={products}>{(data) => <TopProductsCard data={data} currency={currency} />}</QuerySection>
+              <QuerySection query={overview}>{(data) => <ExpensesCard overview={data} currency={currency} />}</QuerySection>
             </div>
           </div>
           <div className="space-y-6">
-            <Section query={health}>{(data) => <HealthScoreCard health={data} />}</Section>
-            <Section query={recommendations}>{(data) => <RecommendationsPreview items={data.results} />}</Section>
+            <QuerySection query={health}>{(data) => <HealthScoreCard health={data} />}</QuerySection>
+            <QuerySection query={recommendations}>{(data) => <RecommendationsPreview items={data.results} />}</QuerySection>
           </div>
         </div>
       )}

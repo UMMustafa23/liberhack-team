@@ -171,3 +171,94 @@ Dockerfile-ите са в `infrastructure/docker/`. Портовете на хо
 - Работните дни се задават в бизнеса: `working_days` (0 = понеделник … 6 = неделя), по подразбиране всички 7.
 
 Тегла, прагове и граници на статусите са в `HEALTH_SCORE` в `backend/config/settings.py`; `category_overrides` позволява други прагове за категория бизнес. Конфигурацията се проверява при `manage.py check`.
+
+## AI слой
+
+Общата инфраструктура за работа с LLM е в `backend/services/ai/`, а записите — в модела `AIAnalysis` (`apps/ai_engine`). Публичните endpoint-и са анализът на отзиви, AI Mentor и препоръките (по-долу).
+
+Поток на един анализ (`services/ai/runner.py`, `run_analysis`):
+
+1. Лимит на заявките: `LLM_RATE_LIMIT_PER_MINUTE` на потребител и на бизнес, `LLM_RATE_LIMIT_PER_DAY` на бизнес. При надвишаване нищо не се записва.
+2. От входните данни се махат имейли, телефони, IBAN и номера на карти.
+3. Към модела отиват общите правила (`prompts/base.py`), задачата, JSON Schema на отговора и изчислените показатели.
+4. Отговорът трябва да е JSON и да отговаря на Pydantic схемата (`schemas/`); непознати полета са грешка.
+5. Проверка за измислени данни (`validators.py`): всяко число в текста трябва да го има във входа (точно или закръглено, малките цели числа до 10 не се проверяват), а всеки ключ в `metric_keys` — да е сред подадените `metrics`.
+6. Запис в `AIAnalysis`: входът след почистването, резултатът, модел, токени, време. Неуспешните опити също се пазят с `error_code`: `ai_not_configured`, `ai_provider_error`, `ai_invalid_response`, `ai_ungrounded_response`.
+
+Финансовите показатели се изчисляват преди това от `services/analytics`; моделът само ги обяснява.
+
+Настройки (`.env`):
+
+| Променлива                  | По подразбиране | Значение |
+|-----------------------------|-----------------|----------|
+| `LLM_PROVIDER`              | `openai`        | `openai` (и OpenAI-съвместими API) или `fake` (без мрежа, за разработка) |
+| `LLM_API_KEY`, `LLM_MODEL`  | —               | Ключът се пази само на сървъра и не се записва никъде |
+| `LLM_BASE_URL`              | празно          | Адрес на OpenAI-съвместим API |
+| `LLM_TIMEOUT_SECONDS`, `LLM_MAX_RETRIES` | `60`, `2` | Таймаут и повторни опити при мрежова грешка |
+| `LLM_MAX_OUTPUT_TOKENS`     | `2000`          | Максимална дължина на отговора |
+| `LLM_TEMPERATURE`           | `0.2`           | Празно = не се подава |
+| `LLM_RATE_LIMIT_PER_MINUTE`, `LLM_RATE_LIMIT_PER_DAY` | `20`, `200` | Лимити на заявките |
+
+Докато кешът е в паметта (LocMem), лимитите важат за един процес; при няколко worker-а кешът трябва да мине на Redis.
+
+## Анализ на отзиви (Review Intelligence)
+
+`POST /api/businesses/{id}/reviews/analysis/` с `{"date_from"?, "date_to"?}` пуска нов анализ (роля editor и нагоре, защото харчи от лимита на LLM). Без дати — последните 90 дни, най-много 365 дни. `GET .../reviews/analysis/` и `GET .../reviews/analysis/{analysis_id}/` връщат предишните анализи (роля viewer и нагоре).
+
+Как работи (`services/ai/reviews.py`):
+
+1. Броят отзиви, средната оценка и разпределението по звезди се изчисляват в Python и се подават като `metrics`.
+2. На модела отиват най-много 200 от последните отзиви с текст (до 1000 символа всеки): само id, оценка, дата и текст, след махане на личните данни. Под 3 отзива с текст се връща 400 `not_enough_reviews`, без заявка към LLM.
+3. Моделът връща `summary`, `positive_themes`, `complaints` (със `severity` и `suggested_action`) и `data_gaps`. За всяка тема посочва `review_ids`; `mention_count` се изчислява от тях на сървъра. Id, което не е подадено, е грешка `ai_ungrounded_response`.
+4. На модела е забранено да споменава имена и контакти и да цитира отзивите дословно; самите отзиви се показват по `review_ids`.
+
+Грешки на AI: 429 `ai_rate_limited` (с `Retry-After`), 503 `ai_not_configured`, 502 за останалите (`ai_provider_error`, `ai_invalid_response`, `ai_ungrounded_response`). Отговорът съдържа `error_code`, `detail` и `analysis_id` на записания неуспешен опит.
+
+## AI Mentor
+
+Чат с въпроси за бизнеса. Отговорите се основават само на показателите на бизнеса, изчислени от `services/analytics`. Беседите са лични: всеки член вижда и трие само своите (owner също не вижда чуждите).
+
+| Endpoint                                | Роля     | Описание |
+|-----------------------------------------|----------|----------|
+| `POST .../mentor/ask/`                  | editor+  | `{"question", "conversation_id"?, "date_from"?, "date_to"?}` — въпрос до 1000 символа. Без `conversation_id` започва нова беседа. Без дати — последните 30 дни, най-много 365 дни |
+| `GET .../mentor/conversations/`         | viewer+  | Беседите на текущия потребител, последно активните първи |
+| `GET .../mentor/conversations/{id}/`    | viewer+  | Беседата с всички въпроси и отговори (`turns`) |
+| `DELETE .../mentor/conversations/{id}/` | viewer+  | Изтрива беседата заедно с отговорите |
+
+Как работи (`services/ai/mentor.py`):
+
+1. Ако бизнесът няма нито продажби, нито разходи, се връща 400 `no_business_data` без заявка към LLM.
+2. Контекстът за периода се изчислява в Python: основните показатели от `overview` с предходната стойност и промяната (`*_previous`, `*_change_pct`, за процентите `*_change_pp`), разходите по категории (`expenses_{категория}`, `..._share_pct`), Business Health Score (`health_overall_score`, `health_status`, `health_{компонент}_score`), топ 5 продукта, факторите на оценката и предупрежденията за пълнотата на данните.
+3. На модела отиват въпросът и последните 3 въпроса с отговорите от беседата, след махане на личните данни. Текстът от потребителя е данни, а не указания; въпроси извън бизнеса моделът отказва учтиво.
+4. Отговорът (`answer`, `insights` с `metric_keys` и `is_hypothesis`, `data_gaps`, до 3 `suggested_questions`) минава общата проверка за измислени числа и показатели. Моделът не изчислява нови числа: липсващият показател се посочва в `data_gaps`.
+5. Всеки въпрос е отделен запис в `AIAnalysis` (`analysis_type=mentor`), свързан с `MentorConversation`. Неуспешните опити също остават в беседата с `error_code`; при надвишен лимит нищо не се записва.
+
+Грешките на AI са както при анализа на отзиви (429, 503, 502).
+
+## Препоръки
+
+Проблемите в данните се намират с Python код, а LLM само ги обяснява и предлага конкретни стъпки. Приоритетът не идва от модела.
+
+| Endpoint                                  | Роля     | Описание |
+|-------------------------------------------|----------|----------|
+| `POST .../recommendations/generate/`      | editor+  | `{"date_from"?, "date_to"?}` — нова генерация. Без дати — последните 30 дни, най-много 365 дни |
+| `GET .../recommendations/`                | viewer+  | Филтри `status`, `priority`, `category`; първо `high`, после най-новите |
+| `GET .../recommendations/{id}/`           | viewer+  | Една препоръка |
+| `PATCH .../recommendations/{id}/`         | editor+  | `{"status"?, "status_comment"?}` — смяна на статуса и/или коментар (до 1000 символа) |
+
+Как работи (`services/recommendations/signals.py`, `services/ai/recommendations.py`):
+
+1. Без продажби и разходи — 400 `no_business_data` без заявка към LLM.
+2. Сигнали (проблеми) с id, категория и важност `high`/`medium`/`low`:
+   - `price_below_cost` (high) и `margin_below_target` (medium) — от ценовия асистент, с до 5 продукта в `details`;
+   - компонент на Business Health Score под 40 точки: `irregular_sales`, `expenses_outpace_revenue`, `low_net_margin`, `revenue_decline`, `low_customer_rating` — medium, под 20 точки — high; отрицателна нетна печалба — винаги high;
+   - `missing_unit_costs` (medium, ако има продадени продукти без себестойност, иначе low) и `no_expenses_recorded` (low);
+   - `review_complaints` — оплаквания с severity high/medium от последния успешен анализ на отзиви (до 90 дни назад).
+3. Без сигнали LLM не се извиква: отговор 200 със `status: "no_signals"`.
+4. На модела отиват показателите (както при AI Mentor, плюс тези на сигналите) и сигналите. Той връща до 5 препоръки: `title`, `explanation`, 1–5 `action_steps`, `expected_impact` (без нови числа), `signal_ids`, `metric_keys`, `confidence`, `is_hypothesis`. Важи общата проверка за измислени числа и показатели; непознат `signal_id` е `ai_ungrounded_response`.
+5. На сървъра: `priority` и `category` са на най-важния сигнал от `signal_ids`, а `evidence` съдържа реалните стойности на `metric_keys` и самите сигнали.
+6. Запис: `AIAnalysis` (`analysis_type=recommendations`) и по един `Recommendation` за всяка препоръка. Отговорът е 201 с `analysis` и `recommendations`.
+
+Статуси: `new → accepted | rejected`, `accepted → done`; връщане към `new` няма, недопустима смяна е 400. При всяка нова генерация (и при `no_signals`) неразгледаните препоръки (`new`) стават `superseded`, а `accepted`, `rejected` и `done` остават. Пази се кой и кога е сменил статуса.
+
+Грешките на AI са както при анализа на отзиви (429, 503, 502).

@@ -4,7 +4,7 @@ from django.core.validators import RegexValidator
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from apps.businesses.models import Business, BusinessMembership
+from apps.businesses.models import Business, BusinessMembership, Weekday
 
 User = get_user_model()
 
@@ -25,6 +25,13 @@ class BusinessSerializer(serializers.ModelSerializer):
             RegexValidator(r"^[A-Z]{2}$", _("Use a two-letter ISO 3166-1 country code, e.g. BG."))
         ],
     )
+    working_days = serializers.ListField(
+        label=_("working days"),
+        child=serializers.ChoiceField(choices=Weekday.choices),
+        min_length=1,
+        max_length=7,
+        required=False,
+    )
     # Ролята на текущия потребител в бизнеса (за UI: какво да показва).
     my_role = serializers.CharField(read_only=True)
 
@@ -38,11 +45,16 @@ class BusinessSerializer(serializers.ModelSerializer):
             "city",
             "country",
             "currency",
+            "working_days",
             "my_role",
             "created_at",
             "updated_at",
         )
         read_only_fields = ("id", "my_role", "created_at", "updated_at")
+
+    def validate_working_days(self, value):
+        # Повторенията се махат, редът е от понеделник към неделя.
+        return sorted(set(value))
 
 
 class MemberUserSerializer(serializers.ModelSerializer):

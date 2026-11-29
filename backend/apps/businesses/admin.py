@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.forms.models import BaseInlineFormSet
 from django.utils.translation import gettext_lazy as _
 
-from apps.businesses.models import Business, BusinessMembership, MembershipRole
+from apps.businesses.models import Business, BusinessMembership, MembershipRole, Weekday
 from apps.businesses.services import LastOwnerError, has_other_owner
 
 
@@ -33,8 +33,23 @@ class BusinessMembershipInline(admin.TabularInline):
     readonly_fields = ("created_at",)
 
 
+class BusinessAdminForm(forms.ModelForm):
+    # Отметки вместо текстово поле „0,1,2…“ за ArrayField.
+    working_days = forms.TypedMultipleChoiceField(
+        label=_("working days"),
+        choices=Weekday.choices,
+        coerce=int,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    class Meta:
+        model = Business
+        fields = "__all__"
+
+
 @admin.register(Business)
 class BusinessAdmin(admin.ModelAdmin):
+    form = BusinessAdminForm
     list_display = ("name", "category", "city", "country", "currency", "created_at")
     list_filter = ("category", "country", "currency")
     search_fields = ("name", "city", "description")

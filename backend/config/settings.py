@@ -365,7 +365,8 @@ LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "").strip() or _llm_defaults.get("
 LLM_DEEPSEEK_THINKING = env_bool("LLM_DEEPSEEK_THINKING", default=False)
 LLM_TIMEOUT_SECONDS = env_positive_int("LLM_TIMEOUT_SECONDS", 60)
 LLM_MAX_RETRIES = env_int("LLM_MAX_RETRIES", 2)
-LLM_MAX_OUTPUT_TOKENS = env_positive_int("LLM_MAX_OUTPUT_TOKENS", 2000)
+# Препоръките (до 5 с обяснение и стъпки на български) заемат ~2100 токена; 4000 оставя запас.
+LLM_MAX_OUTPUT_TOKENS = env_positive_int("LLM_MAX_OUTPUT_TOKENS", 4000)
 # Ниска температура: обясненията трябва да са стабилни, а не „творчески“.
 # Празно = не се подава (някои модели не я приемат).
 _llm_temperature = os.environ.get("LLM_TEMPERATURE", "0.2").strip()

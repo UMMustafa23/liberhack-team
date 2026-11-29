@@ -6,7 +6,7 @@ from apps.accounts.models import User
 from apps.ai_engine.models import AIAnalysis
 from apps.businesses.models import Business
 from services.ai.client import FakeClient
-from services.ai.errors import AIInvalidResponse, AIRateLimitExceeded, AIUngroundedResponse
+from services.ai.errors import AIInvalidResponse, AIProviderError, AIRateLimitExceeded, AIUngroundedResponse
 from services.ai.runner import run_analysis
 from services.ai.schemas import BusinessInsights
 from services.ai.validators import redact_text
@@ -84,6 +84,14 @@ class RunAnalysisTests(TestCase):
         self.assertEqual(
             list(AIAnalysis.objects.values_list("error_code", flat=True)), ["ai_invalid_response"] * 2
         )
+
+    def test_provider_error_reason_is_saved(self):
+        FakeClient.responses.append(AIProviderError("incomplete_response"))
+        with self.assertRaises(AIProviderError):
+            self.run_insights()
+        analysis = AIAnalysis.objects.get()
+        self.assertEqual(analysis.error_code, "ai_provider_error")
+        self.assertEqual(analysis.error_details, {"reason": "incomplete_response"})
 
     @override_settings(LLM_RATE_LIMIT_PER_MINUTE=2)
     def test_rate_limit_blocks_without_saving(self):

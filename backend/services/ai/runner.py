@@ -15,7 +15,7 @@ from pydantic import ValidationError
 
 from apps.ai_engine.models import AIAnalysis
 from services.ai.client import get_client
-from services.ai.errors import AIError, AIInvalidResponse, AIRateLimitExceeded
+from services.ai.errors import AIError, AIInvalidResponse, AIProviderError, AIRateLimitExceeded
 from services.ai.prompts.base import build_messages
 from services.ai.rate_limit import check_rate_limit
 from services.ai.schemas.base import AIResult
@@ -91,6 +91,10 @@ def run_analysis(
         record.status = AIAnalysis.Status.FAILED
         record.error_code = exc.code
         record.error_details = exc.details
+        # Причината при грешка от доставчика (incomplete_response, empty_response,
+        # "APITimeoutError", "... (HTTP 429)") — без данни от заявката (вж. client.py).
+        if isinstance(exc, AIProviderError) and exc.details is None:
+            record.error_details = {"reason": str(exc)}
         record.save()
         exc.analysis = record
         logger.warning("AI analysis %s failed: %s", record.pk, exc.code)

@@ -78,7 +78,7 @@ class DetectMappingTests(SimpleTestCase):
         mapping = detect_mapping("sales", ["Дата", "Продукт", "Количество", "Цена"])
         self.assertEqual(
             mapping,
-            {"product": "Продукт", "quantity": "Количество", "sold_at": "Дата",
+            {"product": "Продукт", "quantity": "Количество", "sold_at": "Дата", "sold_time": None,
              "unit_price": "Цена", "total_amount": None, "currency": None},
         )
 
@@ -86,7 +86,7 @@ class DetectMappingTests(SimpleTestCase):
         mapping = detect_mapping("sales", ["Date", "Item", "Qty", "Price (EUR)", "Total"])
         self.assertEqual(
             mapping,
-            {"product": "Item", "quantity": "Qty", "sold_at": "Date",
+            {"product": "Item", "quantity": "Qty", "sold_at": "Date", "sold_time": None,
              "unit_price": "Price (EUR)", "total_amount": "Total", "currency": None},
         )
 
@@ -209,7 +209,7 @@ class MappingValidationTests(SimpleTestCase):
     def test_clean_mapping_fills_all_fields(self):
         self.assertEqual(
             clean_mapping("sales", self.valid(unit_price="")),
-            {"product": "Продукт", "quantity": "Брой", "sold_at": "Дата",
+            {"product": "Продукт", "quantity": "Брой", "sold_at": "Дата", "sold_time": None,
              "unit_price": None, "total_amount": None, "currency": None},
         )
 
@@ -348,7 +348,7 @@ class CoerceValueTests(SimpleTestCase):
 
 
 class PreviewRowsTests(SimpleTestCase):
-    mapping = {"product": "Продукт", "quantity": "Брой", "sold_at": "Дата",
+    mapping = {"product": "Продукт", "quantity": "Брой", "sold_at": "Дата", "sold_time": None,
                "unit_price": "Цена", "total_amount": None, "currency": None}
     columns = ["Дата", "Продукт", "Брой", "Цена"]
 
@@ -366,7 +366,7 @@ class PreviewRowsTests(SimpleTestCase):
         self.assertEqual(first["row"], 2)
         self.assertEqual(
             first["values"],
-            {"product": "Хляб", "quantity": "2", "sold_at": "2026-03-01T00:00:00+02:00",
+            {"product": "Хляб", "quantity": "2", "sold_at": "2026-03-01T00:00:00+02:00", "sold_time": None,
              "unit_price": "2.50", "total_amount": None, "currency": None},
         )
         self.assertEqual(first["errors"], {})
@@ -396,6 +396,6 @@ class PreviewRowsTests(SimpleTestCase):
         rows = preview_rows(io.BytesIO(content), "xlsx", "sales", self.columns, self.mapping)
         self.assertEqual(
             rows[0].values,
-            {"product": "Хляб", "quantity": "2", "sold_at": "2026-03-01T09:15:00+02:00",
+            {"product": "Хляб", "quantity": "2", "sold_at": "2026-03-01T09:15:00+02:00", "sold_time": None,
              "unit_price": "2.5", "total_amount": None, "currency": None},
         )

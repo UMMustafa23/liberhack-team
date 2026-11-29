@@ -19,6 +19,7 @@ class FieldType:
     INTEGER = "integer"
     DATE = "date"
     DATETIME = "datetime"
+    TIME = "time"
     BOOLEAN = "boolean"
 
 
@@ -53,6 +54,7 @@ SALES_FIELDS = (
         "product", _("Product"), FieldType.TEXT, required=True, max_length=200,
         synonyms=(
             "product", "product name", "item", "item name", "name", "article", "goods", "sku name",
+            "product detail", "product details", "item description",
             "продукт", "име на продукт", "име на продукта", "артикул", "стока", "наименование",
             "име", "изделие", "услуга",
         ),
@@ -61,6 +63,7 @@ SALES_FIELDS = (
         "quantity", _("Quantity"), FieldType.DECIMAL, required=True,
         synonyms=(
             "quantity", "qty", "amount sold", "units", "units sold", "count", "pcs", "pieces",
+            "transaction qty", "transaction quantity", "quantity sold", "qty sold", "order qty",
             "количество", "кол", "брой", "бр", "продадени", "продадено количество",
         ),
     ),
@@ -68,8 +71,18 @@ SALES_FIELDS = (
         "sold_at", _("Sale date"), FieldType.DATETIME, required=True,
         synonyms=(
             *DATE_SYNONYMS, "sale date", "sold at", "sold on", "order date", "date of sale",
-            "datetime", "timestamp",
+            "datetime", "timestamp", "transaction date", "transaction datetime", "sales date",
+            "invoice date",
             "дата на продажба", "дата на продажбата", "дата на поръчка", "дата и час",
+        ),
+    ),
+    # Час в отделна колона (напр. transaction_date + transaction_time): при проверката
+    # се слива с датата в sold_at. Без тази колона часът идва от sold_at (или е 00:00).
+    TargetField(
+        "sold_time", _("Sale time"), FieldType.TIME,
+        synonyms=(
+            "time", "sale time", "sold time", "transaction time", "order time", "time of sale",
+            "час", "час на продажба", "час на продажбата", "време",
         ),
     ),
     TargetField(

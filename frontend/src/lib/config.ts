@@ -5,4 +5,4 @@ export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:800
 );
 
 // Подсказка за най-големия файл за импорт (IMPORT_MAX_FILE_SIZE_MB в backend). Истинската проверка е в API.
-export const IMPORT_MAX_FILE_MB = 10;
+export const IMPORT_MAX_FILE_MB = 15;

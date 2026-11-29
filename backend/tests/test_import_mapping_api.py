@@ -29,7 +29,7 @@ class MappingAPITestCase(ImportAPITestCase):
         return self.client.put(mapping_url(self.business.pk, batch.pk), {"mapping": mapping}, format="json")
 
     def valid_mapping(self, **override):
-        mapping = {"product": "Артикул", "quantity": "Бр.", "sold_at": "Дата", "unit_price": "Ед. цена"}
+        mapping = {"product": "Артикул", "quantity": "Бр.", "sold_at": "Дата", "sold_time": None, "unit_price": "Ед. цена"}
         mapping.update(override)
         return mapping
 
@@ -40,7 +40,7 @@ class UploadDetectsMappingTests(MappingAPITestCase):
         self.assertEqual(batch.status, ImportStatus.UPLOADED)
         self.assertEqual(
             batch.column_mapping,
-            {"product": "Артикул", "quantity": "Бр.", "sold_at": "Дата",
+            {"product": "Артикул", "quantity": "Бр.", "sold_at": "Дата", "sold_time": None,
              "unit_price": "Ед. цена", "total_amount": None, "currency": None},
         )
 
@@ -71,7 +71,7 @@ class GetMappingTests(MappingAPITestCase):
         self.assertEqual(
             [(f["name"], f["type"], f["required"]) for f in body["fields"]],
             [("product", "text", True), ("quantity", "decimal", True), ("sold_at", "datetime", True),
-             ("unit_price", "decimal", False), ("total_amount", "decimal", False),
+             ("sold_time", "time", False), ("unit_price", "decimal", False), ("total_amount", "decimal", False),
              ("currency", "text", False)],
         )
         self.assertEqual(body["fields"][0]["label"], "Product")
@@ -111,7 +111,7 @@ class PutMappingTests(MappingAPITestCase):
         self.assertEqual(batch.status, ImportStatus.MAPPED)
         self.assertEqual(
             batch.column_mapping,
-            {"product": "Артикул", "quantity": "Бр.", "sold_at": "Дата",
+            {"product": "Артикул", "quantity": "Бр.", "sold_at": "Дата", "sold_time": None,
              "unit_price": None, "total_amount": None, "currency": None},
         )
 
@@ -184,7 +184,7 @@ class PreviewTests(MappingAPITestCase):
         self.assertEqual(first["row"], 2)
         self.assertEqual(
             first["values"],
-            {"product": "Хляб", "quantity": "2", "sold_at": "2026-03-01T00:00:00+02:00",
+            {"product": "Хляб", "quantity": "2", "sold_at": "2026-03-01T00:00:00+02:00", "sold_time": None,
              "unit_price": "2.50", "total_amount": None, "currency": None},
         )
         self.assertEqual(first["errors"], {})

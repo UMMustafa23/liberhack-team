@@ -302,8 +302,10 @@ def env_positive_int(name: str, default: int) -> int:
 
 
 MB = 1024 * 1024
-IMPORT_MAX_FILE_SIZE = env_positive_int("IMPORT_MAX_FILE_SIZE_MB", 10) * MB
-IMPORT_MAX_ROWS = env_positive_int("IMPORT_MAX_ROWS", 50_000)
+IMPORT_MAX_FILE_SIZE = env_positive_int("IMPORT_MAX_FILE_SIZE_MB", 15) * MB
+# 15 MB CSV с продажби е ~330 000 реда (≈ 48 байта на ред); 400 000 оставя запас.
+# Проверката и записът са синхронни: при 330 000 реда ~8 s + ~22 s и ~750 MB памет.
+IMPORT_MAX_ROWS = env_positive_int("IMPORT_MAX_ROWS", 400_000)
 IMPORT_MAX_COLUMNS = env_positive_int("IMPORT_MAX_COLUMNS", 100)
 # Защита от zip бомби: XLSX е ZIP архив и трябва да се провери преди отваряне.
 IMPORT_XLSX_MAX_UNCOMPRESSED_SIZE = env_positive_int("IMPORT_XLSX_MAX_UNCOMPRESSED_MB", 100) * MB

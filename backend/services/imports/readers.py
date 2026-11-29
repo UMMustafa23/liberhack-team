@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 # Кодировки за CSV по ред на опитване. Excel на български Windows
 # записва „CSV (разделен със запетаи)“ в Windows-1251.
 CSV_ENCODINGS = ("utf-8-sig", "cp1251")
-CSV_DELIMITERS = (",", ";", "\t")
+CSV_DELIMITERS = (",", ";", "\t", "|")
 
 SAMPLE_ROWS = 5
 SAMPLE_CELL_MAX_LENGTH = 200

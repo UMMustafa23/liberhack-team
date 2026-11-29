@@ -7,7 +7,7 @@
 from dataclasses import dataclass, field as dataclass_field
 from itertools import islice
 
-from services.imports.coercion import coerce_value, to_json
+from services.imports.coercion import coerce_value, merge_sale_time, to_json
 from services.imports.fields import get_fields
 from services.imports.readers import iter_rows
 
@@ -28,17 +28,21 @@ class PreviewRow:
 def build_row(line_number: int, raw: list, positions: dict, fields) -> PreviewRow:
     """Един ред от файла → стойности по полета + грешки по полета."""
     result = PreviewRow(row=line_number, values={})
+    coerced = {}
     for target in fields:
         position = positions.get(target.name)
         if position is None:
             # Полето не е съпоставено с колона.
-            result.values[target.name] = None
+            coerced[target.name] = None
             continue
         raw_value = raw[position] if position < len(raw) else None
         value, error = coerce_value(raw_value, target)
-        result.values[target.name] = to_json(value)
+        coerced[target.name] = value
         if error:
             result.errors[target.name] = [error.as_dict()]
+    # Прегледът показва датата с часа от отделната колона — както ще се запише.
+    merge_sale_time(coerced)
+    result.values = {name: to_json(value) for name, value in coerced.items()}
     return result
 
 

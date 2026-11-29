@@ -34,6 +34,7 @@ INVALID_NUMBER = CoercionError("invalid_number", _("Not a valid number."))
 INVALID_INTEGER = CoercionError("invalid_integer", _("Not a valid whole number."))
 INVALID_DATE = CoercionError("invalid_date", _("Not a valid date. Use DD.MM.YYYY or YYYY-MM-DD."))
 INVALID_BOOLEAN = CoercionError("invalid_boolean", _("Not a valid yes/no value."))
+INVALID_TIME = CoercionError("invalid_time", _("Not a valid time. Use HH:MM or HH:MM:SS."))
 
 
 def too_long(max_length: int) -> CoercionError:
@@ -182,6 +183,51 @@ def parse_datetime(value) -> datetime | None:
     return parsed
 
 
+# "7:06", "07:06:11", "7:06:11.500", "7.06 ч.", "7:06 PM"
+_TIME_RE = re.compile(
+    r"^(?P<h>\d{1,2})[:.](?P<m>\d{2})(?:[:.](?P<s>\d{2})(?:[.,]\d+)?)?\s*(?:ч\.?)?\s*(?P<ampm>am|pm)?$",
+    re.IGNORECASE,
+)
+
+
+def parse_time(value) -> time | None:
+    """Час от отделна колона: текст „ЧЧ:ММ[:СС]“ (и AM/PM) или стойност time/datetime от XLSX."""
+    if isinstance(value, datetime):
+        return value.time().replace(microsecond=0, tzinfo=None)
+    if isinstance(value, time):
+        return value.replace(microsecond=0, tzinfo=None)
+    if not isinstance(value, str):
+        return None
+    match = _TIME_RE.match(value.strip())
+    if not match:
+        return None
+    hour, minute, second = int(match["h"]), int(match["m"]), int(match["s"] or 0)
+    ampm = (match["ampm"] or "").lower()
+    if ampm:
+        if not 1 <= hour <= 12:
+            return None
+        hour = hour % 12 + (12 if ampm == "pm" else 0)
+    try:
+        return time(hour, minute, second)
+    except ValueError:
+        return None
+
+
+def merge_sale_time(values: dict) -> None:
+    """
+    Продажби: часът от отделна колона (sold_time) замества часа в sold_at; датата
+    остава (по местно време). Стойностите са вече приведени (datetime и time).
+    """
+    sold_time = values.get("sold_time")
+    sold_at = values.get("sold_at")
+    if sold_time is None or sold_at is None:
+        return
+    values["sold_at"] = timezone.make_aware(
+        datetime.combine(timezone.localtime(sold_at).date(), sold_time),
+        timezone.get_default_timezone(),
+    )
+
+
 # --- Булеви ---
 
 _TRUE = {"1", "true", "yes", "y", "on", "x", "✓", "✔", "да", "д", "активен", "активна", "активно",
@@ -227,6 +273,7 @@ def coerce_value(value, field: TargetField):
         FieldType.INTEGER: (parse_integer, INVALID_INTEGER),
         FieldType.DATE: (parse_date, INVALID_DATE),
         FieldType.DATETIME: (parse_datetime, INVALID_DATE),
+        FieldType.TIME: (parse_time, INVALID_TIME),
         FieldType.BOOLEAN: (parse_boolean, INVALID_BOOLEAN),
     }
     parser, error = parsers[field.type]
@@ -240,6 +287,6 @@ def to_json(value):
         return str(value)
     if isinstance(value, datetime):
         return timezone.localtime(value).isoformat()
-    if isinstance(value, date):
+    if isinstance(value, (date, time)):
         return value.isoformat()
     return value

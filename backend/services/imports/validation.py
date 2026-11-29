@@ -34,7 +34,7 @@ from apps.expenses.models import ExpenseCategory
 from apps.sales.models import compute_total
 from services.imports import duplicates
 from services.imports.categories import match_expense_category
-from services.imports.coercion import coerce_value, to_json
+from services.imports.coercion import coerce_value, merge_sale_time, to_json
 from services.imports.currency import can_convert, convert, currency_in_cell, parse_currency
 from services.imports.fields import get_fields
 from services.imports.mapping import clean_mapping
@@ -47,6 +47,8 @@ MAX_MONEY = Decimal("9999999999.99")
 MAX_QUANTITY = Decimal("999999999.999")
 # Дати преди 2000 г. почти сигурно са грешка във файла (напр. 01.01.1900 от Excel).
 MIN_DATE = date(2000, 1, 1)
+# Полета от файла, които помагат при проверката, но не са полета на модела.
+HELPER_FIELDS = {"currency", "sold_time"}
 # Допуск за бъдещи дати: часовите зони и записи "за утре" (напр. платен наем).
 MAX_FUTURE_DAYS = 1
 # Максимален брой периоди без продажби в отчета.
@@ -344,8 +346,8 @@ class BaseValidator:
                 first_seen[key] = result.row
 
     def build_values(self, result: RowResult) -> dict:
-        """Стойностите за модела (без помощните полета като currency)."""
-        return {name: value for name, value in result.values.items() if name != "currency"}
+        """Стойностите за модела (без помощните полета като currency и sold_time)."""
+        return {name: value for name, value in result.values.items() if name not in HELPER_FIELDS}
 
 
 class SalesValidator(BaseValidator):
@@ -354,6 +356,7 @@ class SalesValidator(BaseValidator):
 
     def check_row(self, result: RowResult) -> None:
         values = result.values
+        merge_sale_time(values)
         self.check_date(result, "sold_at")
 
         quantity = values.get("quantity")

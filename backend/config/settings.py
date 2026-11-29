@@ -214,6 +214,8 @@ CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", os.environ.get("CORS_ALL
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
 # Позволява на браузъра да изпраща session и CSRF cookie към API.
 CORS_ALLOW_CREDENTIALS = True
+# Frontend показва след колко секунди може да се опита отново (429 на AI).
+CORS_EXPOSE_HEADERS = ["Retry-After"]
 
 
 # --- Кеш ---

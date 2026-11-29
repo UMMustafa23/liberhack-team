@@ -120,3 +120,17 @@ class RecommendationAPITests(BusinessAPITestCase):
         self.assertEqual(response.json()["status_changed_by"], self.editor.pk)
         self.assertEqual(self.client.patch(url, {"status": "done"}, format="json").status_code, 200)
         self.assertEqual(self.client.patch(url, {"status": "new"}, format="json").status_code, 400)
+
+    def test_list_filters_by_several_statuses(self):
+        new = self.old_recommendation()
+        accepted = self.old_recommendation(status="accepted")
+        self.old_recommendation(status="superseded")
+        self.login(self.viewer)
+
+        response = self.client.get(self.url, {"status": "new,accepted"})
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual({item["id"] for item in response.json()["results"]}, {new.pk, accepted.pk})
+
+        response = self.client.get(self.url, {"status": "superseded"})
+        self.assertEqual(response.json()["count"], 1)
+        self.assertEqual(self.client.get(self.url, {"status": "new,unknown"}).status_code, 400)

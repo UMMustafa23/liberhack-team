@@ -3,7 +3,8 @@
 
 POST  .../recommendations/generate/ {"date_from"?, "date_to"?} — нова генерация (editor+,
       защото харчи от лимита на LLM). Без дати — последните 30 дни, най-много 365 дни.
-GET   .../recommendations/ — филтри: status, priority, category; първо high, после най-новите.
+GET   .../recommendations/ — филтри: status (един или няколко през запетая, напр. new,accepted),
+      priority, category; първо high, после най-новите.
 GET   .../recommendations/{id}/
 PATCH .../recommendations/{id}/ {"status"?, "status_comment"?} — editor+.
 """
@@ -12,6 +13,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from apps.ai_engine.api import AIAnalysisSerializer, ai_error_response, parse_period
@@ -39,6 +41,18 @@ PRIORITY_ORDER = Case(
 )
 
 
+def parse_statuses(params) -> list[str]:
+    """?status=new или ?status=new,accepted; непознат статус → 400."""
+    raw = params.get("status", "")
+    values = [value.strip() for value in raw.split(",") if value.strip()]
+    unknown = [value for value in values if value not in RecommendationStatus.values]
+    if unknown:
+        raise ValidationError(
+            {"status": [_("Unknown value. Allowed: %(values)s.") % {"values": ", ".join(RecommendationStatus.values)}]}
+        )
+    return values
+
+
 class RecommendationViewSet(
     BusinessScopedMixin,
     mixins.ListModelMixin,
@@ -54,8 +68,10 @@ class RecommendationViewSet(
         queryset = super().get_queryset().alias(priority_order=PRIORITY_ORDER)
         if self.action == "list":
             params = self.request.query_params
+            statuses = parse_statuses(params)
+            if statuses:
+                queryset = queryset.filter(status__in=statuses)
             for name, choices in (
-                ("status", RecommendationStatus),
                 ("priority", RecommendationPriority),
                 ("category", RecommendationCategory),
             ):
